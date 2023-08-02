@@ -1,0 +1,89 @@
+from pycryptor.base import Algorithm, CipherContext
+from pycryptor.modes import Mode
+from pycryptor.cryptor_errors import InvalidMode
+from pycryptor.utils import pkcs7_pad, pkcs7_unpad
+from functools import cache
+import typing as t
+
+
+class EncryptionContext(CipherContext):
+    def update(self, msg: bytes) -> bytes:
+        algorithm = self.algorithm
+        mode = self.mode
+        data = bytearray()
+        for chunk in _data_chunk(self.leftover + list(msg), algorithm.block_size):
+            if len(chunk) != algorithm.block_size:
+                self.leftover = chunk
+                break
+            chunk = mode.pre_encrypt_hook(chunk, self.state)
+            chunk = mode.encrypt(algorithm, chunk)
+            data.extend(mode.post_encrypt_hook(chunk, self.state))
+        return bytes(data)
+    
+    def finalize(self) -> bytes:
+        data = self.leftover
+        if data:
+            pkcs7_pad(data, self.algorithm)
+            data = self.mode.pre_encrypt_hook(data, self.state)
+            data = self.mode.encrypt(self.algorithm, data)
+            data = self.mode.post_encrypt_hook(data, self.state)
+        return bytes(data)
+
+
+class DecryptionContext(CipherContext):
+    def update(self, msg: bytes) -> bytes:
+        algorithm = self.algorithm
+        mode = self.mode
+        data = bytearray()
+        for chunk in _data_chunk(self.leftover + list(msg), algorithm.block_size):
+            if len(chunk) != algorithm.block_size:
+                self.leftover = chunk
+                break
+            chunk = mode.pre_decrypt_hook(chunk, self.state)
+            chunk = mode.decrypt(algorithm, chunk)
+            data.extend(mode.post_decrypt_hook(chunk, self.state))
+        pkcs7_unpad(data, algorithm)
+        return bytes(data)
+    
+    def finalize(self) -> bytes:
+        data = self.leftover
+        if data:
+            data = self.mode.pre_decrypt_hook(data, self.state)
+            data = self.mode.decrypt(self.algorithm, data)
+            data = self.mode.post_decrypt_hook(data, self.state)
+            pkcs7_unpad(data, self.algorithm)
+        return bytes(data)
+
+
+
+def _data_chunk(data: bytes, chunk_size: int) -> t.Generator[bytes, None, None]:
+    for offset in range(0, len(data), chunk_size):
+        yield data[offset:offset+chunk_size]
+
+
+class Cipher:
+    algorithm: Algorithm
+    mode: t.Optional[Mode]
+    _iv: t.Union[bytes, t.List[int]] = b""
+    nonce: t.Union[bytes, t.List[int]] = b""
+
+    def __init__(self, algorithm: Algorithm, mode: t.Optional[Mode]) -> None:
+        try:
+            if mode.name.upper() not in algorithm._valid_modes:
+                raise InvalidMode(f"{type(algorithm).__name__} does work with mode {mode.name}!")
+        except AttributeError:
+            raise InvalidMode("Invalid Mode type!") from None
+        self.algorithm = algorithm
+        self.mode = mode
+        self._iv = list(mode.iv)
+
+    def encryptor(self) -> EncryptionContext:
+        return EncryptionContext(self.algorithm, self.mode)
+
+    def decryptor(self) -> DecryptionContext:
+        return DecryptionContext(self.algorithm, self.mode)
+
+    @property
+    @cache
+    def iv(self) -> bytes:
+        return bytes(self._iv)
