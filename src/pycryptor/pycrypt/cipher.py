@@ -1,9 +1,10 @@
 from pycryptor.pycrypt.base import Algorithm, CipherContext
 from pycryptor.pycrypt.modes import Mode
 from pycryptor.pycrypt.cryptor_errors import InvalidMode, AlreadyFinalized
-from pycryptor.pycrypt.utils import pkcs7_pad, pkcs7_unpad
 from functools import cache
 import typing as t
+
+# from pycryptor.pycrypt.utils import pkcs7_pad, pkcs7_unpad
 
 
 class EncryptionContext(CipherContext):
@@ -23,7 +24,7 @@ class EncryptionContext(CipherContext):
         else:
             self.leftover.clear()
         return bytes(data)
-    
+
     def finalize(self) -> bytes:
         if self._finalized:
             return b""
@@ -38,7 +39,6 @@ class EncryptionContext(CipherContext):
         return bytes(data)
         # else:
         #     return b""
-        
 
 
 class DecryptionContext(CipherContext):
@@ -61,7 +61,7 @@ class DecryptionContext(CipherContext):
             data = self.mode.unpad(data, self.algorithm, last_block=False)
         # pkcs7_unpad(data, algorithm)
         return bytes(data)
-    
+
     def finalize(self) -> bytes:
         if self._finalized:
             return b""
@@ -78,10 +78,9 @@ class DecryptionContext(CipherContext):
             return b""
 
 
-
 def _data_chunk(data: bytes, chunk_size: int) -> t.Generator[bytes, None, None]:
     for offset in range(0, len(data), chunk_size):
-        yield data[offset:offset+chunk_size]
+        yield data[offset : offset + chunk_size]
 
 
 class Cipher:
@@ -93,7 +92,9 @@ class Cipher:
     def __init__(self, algorithm: Algorithm, mode: t.Optional[Mode]) -> None:
         try:
             if mode.name.upper() not in algorithm._valid_modes:
-                raise InvalidMode(f"{type(algorithm).__name__} does work with mode {mode.name}!")
+                raise InvalidMode(
+                    f"{type(algorithm).__name__} does work with mode {mode.name}!"
+                )
         except AttributeError:
             raise InvalidMode("Invalid Mode type!") from None
         self.algorithm = algorithm

@@ -12,7 +12,9 @@ def pkcs7_pad(block: t.MutableSequence, algorithm: AlgorithmProtocol) -> None:
     block.extend([pad_len] * pad_len)
 
 
-def pkcs7_unpad(block: t.MutableSequence, algorithm: AlgorithmProtocol, *, last_block: bool = True) -> None:
+def pkcs7_unpad(
+    block: t.MutableSequence, algorithm: AlgorithmProtocol, *, last_block: bool = True
+) -> None:
     """Unpad block in PKCS7"""
     last = block[-1]
     last_n = set(block[-last:])

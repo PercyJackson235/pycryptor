@@ -22,40 +22,49 @@ else:
     CPP_COMPILE_ARGS = ["-std=c++23", *COMPILE_ARGS]
 
 
-cython_extensions = cythonize([
-    Extension(
-        "pycryptor.ccrypt.aes",
-        ["src/pycryptor/ccrypt/aes.pyx"],
-        extra_compile_args=C_COMPILE_ARGS,
-    ),
-    Extension(
-        "pycryptor.ccrypt.base",
-        ["src/pycryptor/ccrypt/base.pyx"],
-        extra_compile_args=C_COMPILE_ARGS,
-    ),
+cython_extensions = cythonize(
+    [
         Extension(
-        "pycryptor.ccrypt.modes",
-        ["src/pycryptor/ccrypt/modes.pyx"],
-        extra_compile_args=C_COMPILE_ARGS,
-    ),
-    Extension(
-        "pycryptor.ccrypt.utils",
-        ["src/pycryptor/ccrypt/utils.pyx"],
-        extra_compile_args=C_COMPILE_ARGS,
-    ),    Extension(
-        "pycryptor.ccrypt.rc4",
-        ["src/pycryptor/ccrypt/rc4.pyx"],
-        extra_compile_args=C_COMPILE_ARGS,
-    ),  Extension(
-        "pycryptor.cppcrypt.rc4",
-        ["src/pycryptor/cppcrypt/rc4.pyx", "src/pycryptor/cppcrypt/_impl/rc4_impl.cpp"],
-        extra_compile_args=C_COMPILE_ARGS, include_dirs=["src/pycryptor/cppcrypt/_impl"], language="c++"
-    ),
-])
+            "pycryptor.ccrypt.aes",
+            ["src/pycryptor/ccrypt/aes.pyx"],
+            extra_compile_args=C_COMPILE_ARGS,
+        ),
+        Extension(
+            "pycryptor.ccrypt.base",
+            ["src/pycryptor/ccrypt/base.pyx"],
+            extra_compile_args=C_COMPILE_ARGS,
+        ),
+        Extension(
+            "pycryptor.ccrypt.modes",
+            ["src/pycryptor/ccrypt/modes.pyx"],
+            extra_compile_args=C_COMPILE_ARGS,
+        ),
+        Extension(
+            "pycryptor.ccrypt.utils",
+            ["src/pycryptor/ccrypt/utils.pyx"],
+            extra_compile_args=C_COMPILE_ARGS,
+        ),
+        Extension(
+            "pycryptor.ccrypt.rc4",
+            ["src/pycryptor/ccrypt/rc4.pyx"],
+            extra_compile_args=C_COMPILE_ARGS,
+        ),
+        Extension(
+            "pycryptor.cppcrypt.rc4",
+            [
+                "src/pycryptor/cppcrypt/rc4.pyx",
+                "src/pycryptor/cppcrypt/_impl/rc4_impl.cpp",
+            ],
+            extra_compile_args=C_COMPILE_ARGS,
+            include_dirs=["src/pycryptor/cppcrypt/_impl"],
+            language="c++",
+        ),
+    ]
+)
 
 
 rust_extensions = [
-    RustExtension("pycryptor.rcrypt._rcrypt", "rust/Cargo.toml")
+    RustExtension("pycryptor.rcrypt._rcrypt", "rust/Cargo.toml", binding=Binding.PyO3)
 ]
 
 

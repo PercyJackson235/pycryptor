@@ -10,7 +10,7 @@ class Algorithm(abc.ABC):
     key_size: int
     block_size: int
     _valid_modes: t.FrozenSet[str]
-    
+
     @abc.abstractmethod
     def encrypt(self, plaintext: t.AnyStr) -> bytes:
         raise NotImplementedError()
@@ -59,25 +59,41 @@ class Mode(abc.ABC):
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def pre_encrypt_hook(self, plaintext: t.List[int], state: ContextState) -> t.List[int]:
+    def pre_encrypt_hook(
+        self, plaintext: t.List[int], state: ContextState
+    ) -> t.List[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def post_encrypt_hook(self, ciphertext: t.List[int], state: ContextState) -> t.List[int]:
+    def post_encrypt_hook(
+        self, ciphertext: t.List[int], state: ContextState
+    ) -> t.List[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def pre_decrypt_hook(self, ciphertext: t.List[int], state: ContextState) -> t.List[int]:
+    def pre_decrypt_hook(
+        self, ciphertext: t.List[int], state: ContextState
+    ) -> t.List[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def post_decrypt_hook(self, plaintext: t.List[int], state: ContextState) -> t.List[int]:
+    def post_decrypt_hook(
+        self, plaintext: t.List[int], state: ContextState
+    ) -> t.List[int]:
         raise NotImplementedError()
 
-    def pad(self, block: t.MutableSequence, algorithm: AlgorithmProtocol) -> t.MutableSequence:
+    def pad(
+        self, block: t.MutableSequence, algorithm: AlgorithmProtocol
+    ) -> t.MutableSequence:
         return block
 
-    def unpad(self, block: t.MutableSequence, algorithm: AlgorithmProtocol, *, last_block: bool = True) -> t.MutableSequence:
+    def unpad(
+        self,
+        block: t.MutableSequence,
+        algorithm: AlgorithmProtocol,
+        *,
+        last_block: bool = True,
+    ) -> t.MutableSequence:
         return block
 
 

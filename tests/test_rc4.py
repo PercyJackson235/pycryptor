@@ -1,4 +1,5 @@
 from pycryptor.pycrypt import rc4
+
 try:
     from pycryptor.ccrypt import rc4 as c_rc4
 except ImportError:
@@ -54,7 +55,9 @@ module_params = [
     rc4,
     pytest.param(
         c_rc4,
-        marks=pytest.mark.skipif(c_rc4 is None, reason="C Extension Module for rc4 Unavailable"),
+        marks=pytest.mark.skipif(
+            c_rc4 is None, reason="C Extension Module for rc4 Unavailable"
+        ),
     ),
     pytest.param(
         cpp_rc4,
@@ -64,7 +67,9 @@ module_params = [
     ),
     pytest.param(
         r_rc4,
-        marks=pytest.mark.skipif(r_rc4 is None, reason="Rust Extension Module for rc4 Unavailable"),
+        marks=pytest.mark.skipif(
+            r_rc4 is None, reason="Rust Extension Module for rc4 Unavailable"
+        ),
     ),
 ]
 

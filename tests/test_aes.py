@@ -120,7 +120,10 @@ FinalizedErrors = tuple(
     )
 )
 InvalidIVErrors = tuple(
-    filter(None, (PyInvalidIVSize, CInvalidIVSize, CppInvalidIVSize, RInvalidIVSize, ValueError))
+    filter(
+        None,
+        (PyInvalidIVSize, CInvalidIVSize, CppInvalidIVSize, RInvalidIVSize, ValueError),
+    )
 )
 
 
@@ -180,7 +183,6 @@ BLOCK_SIZE: int = algorithms.AES.block_size // 8
 @pytest.mark.parametrize("data", data_params)
 def test_python_aes_class_ECB(aes_algos, data, mode_retriever, cipher_retriever):
     testing_algo, baseline_aglo = aes_algos
-    print(f"WHAT IS THIS!!!!!")
     baseline_cipher = Cipher(baseline_aglo, modes.ECB())
     testing_cipher_class = cipher_retriever(testing_algo)
     testing_cipher = testing_cipher_class(
@@ -283,13 +285,16 @@ def test_python_aes_class_with_CBC(
     baseline_decryptor = baseline_cipher.decryptor()
     testing_decryptor = testing_cipher.decryptor()
     unpadder = Padding.unpadder()
-    expected_result = unpadder.update(
-        b"".join(
-            baseline_decryptor.update(expected_result[offset : offset + chunk_size])
-            for offset in range(0, len(expected_result), chunk_size)
+    expected_result = (
+        unpadder.update(
+            b"".join(
+                baseline_decryptor.update(expected_result[offset : offset + chunk_size])
+                for offset in range(0, len(expected_result), chunk_size)
+            )
+            + baseline_decryptor.finalize()
         )
-        + baseline_decryptor.finalize()
-    ) + unpadder.finalize()
+        + unpadder.finalize()
+    )
     result = (
         b"".join(
             testing_decryptor.update(result[offset : offset + chunk_size])
