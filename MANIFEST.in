@@ -1,0 +1,3 @@
+recursive-include src *.pyx *.pxd
+include rust/Cargo.toml
+graft rust/src

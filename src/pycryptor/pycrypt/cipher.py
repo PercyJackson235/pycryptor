@@ -1,13 +1,15 @@
-from pycryptor.base import Algorithm, CipherContext
-from pycryptor.modes import Mode
-from pycryptor.cryptor_errors import InvalidMode
-from pycryptor.utils import pkcs7_pad, pkcs7_unpad
+from pycryptor.pycrypt.base import Algorithm, CipherContext
+from pycryptor.pycrypt.modes import Mode
+from pycryptor.pycrypt.cryptor_errors import InvalidMode, AlreadyFinalized
+from pycryptor.pycrypt.utils import pkcs7_pad, pkcs7_unpad
 from functools import cache
 import typing as t
 
 
 class EncryptionContext(CipherContext):
     def update(self, msg: bytes) -> bytes:
+        if self._finalized:
+            raise AlreadyFinalized(AlreadyFinalized.__doc__)
         algorithm = self.algorithm
         mode = self.mode
         data = bytearray()
@@ -18,20 +20,31 @@ class EncryptionContext(CipherContext):
             chunk = mode.pre_encrypt_hook(chunk, self.state)
             chunk = mode.encrypt(algorithm, chunk)
             data.extend(mode.post_encrypt_hook(chunk, self.state))
+        else:
+            self.leftover.clear()
         return bytes(data)
     
     def finalize(self) -> bytes:
+        if self._finalized:
+            return b""
+        self._finalized = True
         data = self.leftover
-        if data:
-            pkcs7_pad(data, self.algorithm)
-            data = self.mode.pre_encrypt_hook(data, self.state)
-            data = self.mode.encrypt(self.algorithm, data)
-            data = self.mode.post_encrypt_hook(data, self.state)
+        # if data:
+        if self.mode.needs_padding:
+            data = self.mode.pad(data, self.algorithm)
+        data = self.mode.pre_encrypt_hook(data, self.state)
+        data = self.mode.encrypt(self.algorithm, data)
+        data = self.mode.post_encrypt_hook(data, self.state)
         return bytes(data)
+        # else:
+        #     return b""
+        
 
 
 class DecryptionContext(CipherContext):
     def update(self, msg: bytes) -> bytes:
+        if self._finalized:
+            raise AlreadyFinalized(AlreadyFinalized.__doc__)
         algorithm = self.algorithm
         mode = self.mode
         data = bytearray()
@@ -42,17 +55,27 @@ class DecryptionContext(CipherContext):
             chunk = mode.pre_decrypt_hook(chunk, self.state)
             chunk = mode.decrypt(algorithm, chunk)
             data.extend(mode.post_decrypt_hook(chunk, self.state))
-        pkcs7_unpad(data, algorithm)
+        else:
+            self.leftover.clear()
+        if data and self.mode.needs_padding:
+            data = self.mode.unpad(data, self.algorithm, last_block=False)
+        # pkcs7_unpad(data, algorithm)
         return bytes(data)
     
     def finalize(self) -> bytes:
+        if self._finalized:
+            return b""
+        self._finalized = True
         data = self.leftover
         if data:
             data = self.mode.pre_decrypt_hook(data, self.state)
             data = self.mode.decrypt(self.algorithm, data)
             data = self.mode.post_decrypt_hook(data, self.state)
-            pkcs7_unpad(data, self.algorithm)
-        return bytes(data)
+            if self.mode.needs_padding:
+                data = self.mode.unpad(data, self.algorithm)
+            return bytes(data)
+        else:
+            return b""
 
 
 

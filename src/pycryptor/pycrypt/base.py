@@ -48,6 +48,7 @@ class Mode(abc.ABC):
     name: str
     iv: BinaryData = b""
     nonce: BinaryData = b""
+    needs_padding: bool = False
 
     @abc.abstractmethod
     def encrypt(self, algorithm: Algorithm, plaintext: t.List[int]) -> t.List[int]:
@@ -73,23 +74,31 @@ class Mode(abc.ABC):
     def post_decrypt_hook(self, plaintext: t.List[int], state: ContextState) -> t.List[int]:
         raise NotImplementedError()
 
+    def pad(self, block: t.MutableSequence, algorithm: AlgorithmProtocol) -> t.MutableSequence:
+        return block
+
+    def unpad(self, block: t.MutableSequence, algorithm: AlgorithmProtocol, *, last_block: bool = True) -> t.MutableSequence:
+        return block
+
 
 class CipherContext(abc.ABC):
     algorithm: Algorithm
     mode: Mode
     leftover: t.List[int]
     state: ContextState
+    _finalized: bool
 
     def __init__(self, algorithm: Algorithm, mode: t.Optional[Mode]) -> None:
         self.algorithm = algorithm
         self.mode = mode
         self.leftover = []
         self.state = ContextState(list(mode.iv), list(mode.nonce))
+        self._finalized = False
 
     @abc.abstractmethod
     def update(self, data: bytes) -> bytes:
         raise NotImplementedError()
 
-    @abc.abstractclassmethod
+    @abc.abstractmethod
     def finalize(self) -> bytes:
         raise NotImplementedError()

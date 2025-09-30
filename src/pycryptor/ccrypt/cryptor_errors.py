@@ -8,3 +8,11 @@ class CryptoKeyError(CryptoError, ValueError):
 
 class InvalidMode(CryptoError):
     """Invalid Algorithm Mode of Operation"""
+
+
+class AlreadyFinalized(CryptoError):
+    """Cipher Context Already Finalized"""
+
+
+class InvalidIVSize(InvalidMode, ValueError):
+    """Invalid IV size"""

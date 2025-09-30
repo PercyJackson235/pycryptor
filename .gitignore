@@ -130,4 +130,5 @@ dmypy.json
 
 # 
 
-fake/
+.vs*/
+.ruff_cache/

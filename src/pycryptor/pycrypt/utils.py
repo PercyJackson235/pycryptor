@@ -1,4 +1,4 @@
-from pycryptor.base import AlgorithmProtocol
+from pycryptor.pycrypt.base import AlgorithmProtocol
 import typing as t
 
 
@@ -9,15 +9,15 @@ def pkcs7_pad(block: t.MutableSequence, algorithm: AlgorithmProtocol) -> None:
         pad_len = algorithm.block_size
     else:
         pad_len = algorithm.block_size - pad_len
-    block.extend(bytes([pad_len] * pad_len))
+    block.extend([pad_len] * pad_len)
 
 
-def pkcs7_unpad(block: t.MutableSequence, algorithm: AlgorithmProtocol) -> None:
+def pkcs7_unpad(block: t.MutableSequence, algorithm: AlgorithmProtocol, *, last_block: bool = True) -> None:
     """Unpad block in PKCS7"""
     last = block[-1]
     last_n = set(block[-last:])
     if len(last_n) == 1:
         if algorithm.block_size >= last:
             block[-last:] = []
-    else:
+    elif last_block:
         raise ValueError("Bad padding!")

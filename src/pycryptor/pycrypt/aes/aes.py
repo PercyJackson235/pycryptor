@@ -1,9 +1,10 @@
-import pycryptor.cryptor_errors as crypt_errors
-from pycryptor.aes_lookup import _g_mult_by_2, _g_mult_by_3, _g_mult_by_9, _g_mult_by_11, _g_mult_by_13, _g_mult_by_14
-from pycryptor.base import Algorithm
+import pycryptor.pycrypt.cryptor_errors as crypt_errors
+from pycryptor.pycrypt.aes.aes_lookup import _g_mult_by_2, _g_mult_by_3, _g_mult_by_9, _g_mult_by_11, _g_mult_by_13, _g_mult_by_14
+from pycryptor.pycrypt.base import Algorithm
 from functools import cache
 from types import MappingProxyType
 import typing as t
+
 
 class AES(Algorithm):
     block_size: int = 16  #  128 bits
