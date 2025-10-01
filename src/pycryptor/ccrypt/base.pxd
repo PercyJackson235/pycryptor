@@ -3,7 +3,8 @@ from libc.stdint cimport uint8_t
 
 cdef class Algorithm:
     cdef public int key_size
-    cdef int block_size, rounds
+    cdef public int block_size
+    cdef int rounds
     cdef uint8_t* key
     cdef public uint8_t* expanded_key
 

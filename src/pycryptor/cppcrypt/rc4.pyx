@@ -1,5 +1,5 @@
 # cython: language_level = 3, cdivision=True, boundscheck=False
-# disutils: language=c++
+# distutils: language=c++
 from libc.stdlib cimport lldiv_t, lldiv
 # from libcpp.algorithm cimport swap
 # from libcpp.numeric cimport iota
@@ -7,7 +7,7 @@ from cpython.bytes cimport PyBytes_AsStringAndSize, PyBytes_FromStringAndSize, P
 from cython.operator cimport preincrement as preinc, postdecrement as postdec, postincrement as postinc
 
 
-cdef extern from "rc4_impl.hpp":
+cdef extern from "rc4_impl.hpp" nogil:
     cdef struct rc4_info:
         unsigned char i, j
     cdef cppclass StreamKeyBlock:

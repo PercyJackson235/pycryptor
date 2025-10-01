@@ -87,27 +87,27 @@ algo_param = [
             getattr(algorithms, f"AES{bits}", algorithms.AES),
             getattr(mod, f"AES{bits}", None),
         ),
-        marks=pytest.mark.skipif(not is_valid, reason="Extension Module Unavailable"),
+        marks=pytest.mark.skipif(not is_valid, reason=f"{extension_type} Module Unavailable"),
     )
-    for (mod, is_valid), bits in product(
+    for (mod, is_valid, extension_type), bits in product(
         [
-            (PyAES, True),
-            (CAES, cython_c_version),
-            (CppAES, cython_cpp_version),
-            (RAES, rust_version),
+            (PyAES, True, "Python"),
+            (CAES, cython_c_version, "C"),
+            (CppAES, cython_cpp_version, "C++"),
+            (RAES, rust_version, "Rust"),
         ],
         (128, 192, 256),
     )
 ] + [
     pytest.param(
         (b"a" * key_size, algorithms.AES, getattr(mod, "AES", None)),
-        marks=pytest.mark.skipif(not is_valid, reason="Extension Module Unavailable"),
+        marks=pytest.mark.skipif(not is_valid, reason=f"{extension_type} Module Unavailable"),
     )
-    for mod, is_valid in [
-        (PyAES, True),
-        (CAES, cython_c_version),
-        (CppAES, cython_cpp_version),
-        (RAES, rust_version),
+    for (mod, is_valid, extension_type) in [
+            (PyAES, True, "Python"),
+            (CAES, cython_c_version, "C"),
+            (CppAES, cython_cpp_version, "C++"),
+            (RAES, rust_version, "Rust"),
     ]
     for key_size in (16, 24, 32)
 ]
@@ -139,7 +139,7 @@ def aes_algos(request):
 def mode_retriever():
     def get_module(algo: Algorithm) -> ModuleType:
         algo_mod_name = type(algo).__module__
-        if "pycrypt" in algo_mod_name:
+        if ".pycrypt" in algo_mod_name:
             return pymodes
         elif "ccrypt" in algo_mod_name:
             return cmodes
@@ -155,7 +155,7 @@ def mode_retriever():
 def cipher_retriever():
     def get_cipher_class(algo: Algorithm) -> pycipher.Cipher:
         algo_mod_name = type(algo).__module__
-        if "pycrypt" in algo_mod_name:
+        if ".pycrypt" in algo_mod_name:
             return pycipher.Cipher
         elif "ccrypt" in algo_mod_name:
             return ccipher.Cipher

@@ -40,6 +40,11 @@ cython_extensions = cythonize(
             extra_compile_args=C_COMPILE_ARGS,
         ),
         Extension(
+            "pycryptor.ccrypt.cipher",
+            ["src/pycryptor/ccrypt/cipher.pyx"],
+            extra_compile_args=C_COMPILE_ARGS,
+        ),
+        Extension(
             "pycryptor.ccrypt.utils",
             ["src/pycryptor/ccrypt/utils.pyx"],
             extra_compile_args=C_COMPILE_ARGS,

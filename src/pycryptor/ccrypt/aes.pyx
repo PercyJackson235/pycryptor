@@ -89,6 +89,69 @@ cdef class AES(Algorithm):
         add_key(block, expanded_key)
 
 
+cdef class AES128(AES):
+    cdef int setup(self, const uint8_t* pkey, size_t key_size) except -1:
+        if key_size != 16:
+            PyErr_SetObject(ValueError, f"Invalid Key Size: 16 != {key_size}")
+            return -1
+        self.rounds = 10
+        self.key_size = <int>key_size
+        self.key = <uint8_t*>malloc(key_size)
+        if self.key is NULL:
+            PyErr_NoMemory()
+            return -1
+        memcpy(self.key, pkey, key_size)
+        self.expanded_key = expand_key_small(pkey, <int>key_size, self.rounds)
+        self.expanded_key_size = (self.rounds + 1) * 16
+        if self.expanded_key is NULL:
+            free(self.key)
+            self.key = NULL
+            return -1
+        return 0
+
+
+cdef class AES192(AES):
+    cdef int setup(self, const uint8_t* pkey, size_t key_size) except -1:
+        if key_size != 24:
+            PyErr_SetObject(ValueError, f"Invalid Key Size: 24 != {key_size}")
+            return -1
+        self.rounds = 12
+        self.key_size = <int>key_size
+        self.key = <uint8_t*>malloc(key_size)
+        if self.key is NULL:
+            PyErr_NoMemory()
+            return -1
+        memcpy(self.key, pkey, key_size)
+        self.expanded_key = expand_key_small(pkey, <int>key_size, self.rounds)
+        self.expanded_key_size = (self.rounds + 1) * 16
+        if self.expanded_key is NULL:
+            free(self.key)
+            self.key = NULL
+            return -1
+        return 0
+
+
+cdef class AES256(AES):
+    cdef int setup(self, const uint8_t* pkey, size_t key_size) except -1:
+        if key_size != 32:
+            PyErr_SetObject(ValueError, f"Invalid Key Size: 32 != {key_size}")
+            return -1
+        self.rounds = 14
+        self.key_size = <int>key_size
+        self.key = <uint8_t*>malloc(key_size)
+        if self.key is NULL:
+            PyErr_NoMemory()
+            return -1
+        memcpy(self.key, pkey, key_size)
+        self.expanded_key = expand_key_256(pkey, <int>key_size, self.rounds)
+        self.expanded_key_size = (self.rounds + 1) * 16
+        if self.expanded_key is NULL:
+            free(self.key)
+            self.key = NULL
+            return -1
+        return 0
+
+
 cdef uint8_t* expand_key(const uint8_t* key, int key_size, int rounds) noexcept:
     cdef int expanded_size = (rounds + 1) * 16
     cdef int index, offset = key_size, iteration = 1
