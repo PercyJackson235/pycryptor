@@ -6,11 +6,15 @@ import typing as t
 
 # from pycryptor.pycrypt.utils import pkcs7_pad, pkcs7_unpad
 
+ByteString = bytes | bytearray | memoryview
+
 
 class EncryptionContext(CipherContext):
-    def update(self, msg: bytes) -> bytes:
+    def update(self, msg: ByteString) -> bytes:
         if self._finalized:
             raise AlreadyFinalized(AlreadyFinalized.__doc__)
+        elif not isinstance(msg, ByteString):
+            raise TypeError(f"data needs to (bytes, bytearray, memoryview) not {type(msg).__name__}!")
         algorithm = self.algorithm
         mode = self.mode
         data = bytearray()
@@ -42,9 +46,11 @@ class EncryptionContext(CipherContext):
 
 
 class DecryptionContext(CipherContext):
-    def update(self, msg: bytes) -> bytes:
+    def update(self, msg: ByteString) -> bytes:
         if self._finalized:
             raise AlreadyFinalized(AlreadyFinalized.__doc__)
+        elif not isinstance(msg, ByteString):
+            raise TypeError(f"data needs to (bytes, bytearray, memoryview) not {type(msg).__name__}!")
         algorithm = self.algorithm
         mode = self.mode
         data = bytearray()
@@ -78,7 +84,7 @@ class DecryptionContext(CipherContext):
             return b""
 
 
-def _data_chunk(data: bytes, chunk_size: int) -> t.Generator[bytes, None, None]:
+def _data_chunk(data: bytes, chunk_size: int) -> t.Generator[list[int], None, None]:
     for offset in range(0, len(data), chunk_size):
         yield data[offset : offset + chunk_size]
 
@@ -96,7 +102,8 @@ class Cipher:
                     f"{type(algorithm).__name__} does work with mode {mode.name}!"
                 )
         except AttributeError:
-            raise InvalidMode("Invalid Mode type!") from None
+            raise InvalidMode(f"Invalid Mode type for {type(algorithm).__name__}!") from None
+        mode.validate_iv_and_nonce(algorithm)
         self.algorithm = algorithm
         self.mode = mode
         self._iv = list(mode.iv)

@@ -82,6 +82,10 @@ class Mode(abc.ABC):
     ) -> t.List[int]:
         raise NotImplementedError()
 
+    @abc.abstractmethod
+    def validate_iv_and_nonce(self, algorithm: AlgorithmProtocol) -> None:
+        raise NotImplementedError()
+
     def pad(
         self, block: t.MutableSequence, algorithm: AlgorithmProtocol
     ) -> t.MutableSequence:

@@ -17,6 +17,18 @@ build-backend = "setuptools.build_meta"
 [tool.pytest.ini_options]
 addopts = "--strict-markers"
 xfail_strict=true
+markers = [
+    "encryption: Tests ciphers in encryption mode",
+    "decryption: Tests ciphers in decryption mode",
+    "ECB: Tests ciphers that support ECB mode of operation",
+    "CBC: Tests ciphers that support CBC mode of operation",
+    "CFB: Tests ciphers that support CFB mode of operation",
+    "OFB: Tests ciphers that support OFB mode of operation",
+    "CTR: Tests ciphers that support CTR mode of operation",
+    "GCM: Tests ciphers that support GCM mode of operation",
+    "AES: Tests AES modes",
+    "RC4: Tests RC4 modes"
+]
 
 [dependency-groups]
 dev = [

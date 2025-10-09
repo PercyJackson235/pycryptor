@@ -58,26 +58,32 @@ except ImportError:
 import pytest
 
 try:
-    # from cryptography.hazmat.primitives.ciphers.algorithms import AES, AES128, AES256
     from cryptography.hazmat.primitives.ciphers import algorithms
     from cryptography.hazmat.primitives.ciphers import Cipher, modes
     from cryptography.exceptions import AlreadyFinalized
     from cryptography.hazmat.primitives.padding import PKCS7
+    baseline_implemenation = True
 except ImportError:
     algorithms = None
     Cipher = None
     modes = None
     AlreadyFinalized = None
+    baseline_implemenation = False
 from itertools import cycle, islice, product
 from os import urandom
-from string import printable
 from types import ModuleType
 
 
-if any([mod is None for mod in (algorithms, Cipher, modes, AlreadyFinalized)]):
+if not baseline_implemenation:
     pytest.fail(
         "Missing cryptography AES implementation. Can not verify algorithm accuracy!"
     )
+
+
+BLOCK_SIZE: int = algorithms.AES.block_size // 8
+
+
+pytestmark = pytest.mark.AES
 
 
 algo_param = [
@@ -122,7 +128,7 @@ FinalizedErrors = tuple(
 InvalidIVErrors = tuple(
     filter(
         None,
-        (PyInvalidIVSize, CInvalidIVSize, CppInvalidIVSize, RInvalidIVSize, ValueError),
+        (PyInvalidIVSize, CInvalidIVSize, CppInvalidIVSize, RInvalidIVSize, TypeError),
     )
 )
 
@@ -168,20 +174,29 @@ def cipher_retriever():
 
 
 data_params = [
-    pytest.param("a", marks=pytest.mark.xfail),
+    pytest.param("b", marks=pytest.mark.xfail),
     b"a",
-    pytest.param("fake" * 16, marks=pytest.mark.xfail),
-    b"fake" * 64,
-    pytest.param("".join(islice(cycle(printable), 100)), marks=pytest.mark.xfail),
-    bytes(islice(cycle(printable.encode()), 100)),
+    pytest.param("baba" * 16, marks=pytest.mark.xfail),
+    b"fake" * 16,
+    pytest.param("".join(islice(cycle("ba"), 100)), marks=pytest.mark.xfail),
+    bytes(islice(cycle(b"fake"), 100)),
 ]
 
-# ["ECB", "CBC", "CFB", "OFB", "CTR", "GCM"]
-BLOCK_SIZE: int = algorithms.AES.block_size // 8
+
+@pytest.fixture
+def long_data() -> bytes:
+    return b"happy birthday" * 500
+
+
+@pytest.fixture
+def static_iv() -> bytes:
+    return b"b" * BLOCK_SIZE
 
 
 @pytest.mark.parametrize("data", data_params)
-def test_python_aes_class_ECB(aes_algos, data, mode_retriever, cipher_retriever):
+@pytest.mark.encryption
+@pytest.mark.ECB
+def test_python_aes_class_ECB_encryption(aes_algos, data, mode_retriever, cipher_retriever):
     testing_algo, baseline_aglo = aes_algos
     baseline_cipher = Cipher(baseline_aglo, modes.ECB())
     testing_cipher_class = cipher_retriever(testing_algo)
@@ -194,13 +209,7 @@ def test_python_aes_class_ECB(aes_algos, data, mode_retriever, cipher_retriever)
     chunk_size = chunk_size = 4 if msg_len <= 64 else 64
     baseline_encryptor = baseline_cipher.encryptor()
     padded_data = padder.update(data) + padder.finalize()
-    expected_encrytion_result = (
-        b"".join(
-            baseline_encryptor.update(padded_data[offset : offset + chunk_size])
-            for offset in range(0, len(padded_data), chunk_size)
-        )
-        + baseline_encryptor.finalize()
-    )
+    expected_encrytion_result = baseline_encryptor.update(padded_data) + baseline_encryptor.finalize()
     testing_encryptor = testing_cipher.encryptor()
     encryption_result = (
         b"".join(
@@ -211,135 +220,125 @@ def test_python_aes_class_ECB(aes_algos, data, mode_retriever, cipher_retriever)
     )
     assert len(encryption_result) == len(expected_encrytion_result)
     assert encryption_result == expected_encrytion_result
-    baseline_decryptor = baseline_cipher.decryptor()
-    testing_decryptor = testing_cipher.decryptor()
-    unpadder = Padding.unpadder()
-    expected_decryption_result = (
-        unpadder.update(
-            b"".join(
-                baseline_decryptor.update(
-                    expected_encrytion_result[offset : offset + chunk_size]
-                )
-                for offset in range(0, len(expected_encrytion_result), chunk_size)
-            )
-            + baseline_decryptor.finalize()
-        )
-        + unpadder.finalize()
-    )
-    decryption_result = (
-        b"".join(
-            testing_decryptor.update(encryption_result[offset : offset + chunk_size])
-            for offset in range(0, len(encryption_result), chunk_size)
-        )
-        + testing_decryptor.finalize()
-    )
-    assert decryption_result == expected_decryption_result
     with pytest.raises(FinalizedErrors):
         testing_encryptor.update(b"encrypt" * testing_algo.block_size)
-    with pytest.raises(FinalizedErrors):
-        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
 
 
 @pytest.mark.parametrize("data", data_params)
-@pytest.mark.parametrize(
-    "iv",
-    [
-        urandom(BLOCK_SIZE),
-        pytest.param(
-            urandom(BLOCK_SIZE + 1),
-            marks=pytest.mark.xfail(raises=InvalidIVErrors),
-        ),
-    ],
-)
-def test_python_aes_class_with_CBC(
-    aes_algos, data, mode_retriever, cipher_retriever, iv
-):
+@pytest.mark.decryption
+@pytest.mark.ECB
+def test_python_aes_class_ECB_decryption(aes_algos, data, mode_retriever, cipher_retriever):
     testing_algo, baseline_aglo = aes_algos
-    baseline_cipher = Cipher(baseline_aglo, getattr(modes, "CBC")(iv))
+    baseline_cipher = Cipher(baseline_aglo, modes.ECB())
     testing_cipher_class = cipher_retriever(testing_algo)
     testing_cipher = testing_cipher_class(
-        testing_algo, getattr(mode_retriever(testing_algo), "CBC")(iv)
+        testing_algo, getattr(mode_retriever(testing_algo), "ECB")()
     )
     Padding = PKCS7(baseline_aglo.block_size)
     padder = Padding.padder()
     msg_len = len(data)
     chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    padded_data = padder.update(data) + padder.finalize()
     baseline_encryptor = baseline_cipher.encryptor()
-    expected_result = (
-        b"".join(
-            baseline_encryptor.update(padded_data[offset : offset + chunk_size])
-            for offset in range(0, len(padded_data), chunk_size)
-        )
-        + baseline_encryptor.finalize()
-    )
-    testing_encryptor = testing_cipher.encryptor()
-    result = (
-        b"".join(
-            testing_encryptor.update(data[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
-        )
-        + testing_encryptor.finalize()
-    )
-    assert result == expected_result
+    padded_data = padder.update(data) + padder.finalize()
+    expected_encrytion_result = baseline_encryptor.update(padded_data) + baseline_encryptor.finalize()
     baseline_decryptor = baseline_cipher.decryptor()
     testing_decryptor = testing_cipher.decryptor()
     unpadder = Padding.unpadder()
-    expected_result = (
-        unpadder.update(
-            b"".join(
-                baseline_decryptor.update(expected_result[offset : offset + chunk_size])
-                for offset in range(0, len(expected_result), chunk_size)
-            )
-            + baseline_decryptor.finalize()
-        )
-        + unpadder.finalize()
-    )
-    result = (
+    expected_decryption_result = unpadder.update(baseline_decryptor.update(expected_encrytion_result) + baseline_decryptor.finalize()) + unpadder.finalize()
+    decryption_result = (
         b"".join(
-            testing_decryptor.update(result[offset : offset + chunk_size])
-            for offset in range(0, len(result), chunk_size)
+            testing_decryptor.update(expected_encrytion_result[offset : offset + chunk_size])
+            for offset in range(0, len(expected_encrytion_result), chunk_size)
         )
         + testing_decryptor.finalize()
     )
-    assert result == expected_result
-    with pytest.raises(FinalizedErrors):
-        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+    assert decryption_result == expected_decryption_result
     with pytest.raises(FinalizedErrors):
         testing_decryptor.update(b"decrypt" * testing_algo.block_size)
 
 
-@pytest.mark.parametrize("data", data_params)
-@pytest.mark.parametrize("mode_name", ["CFB", "OFB"])
+@pytest.mark.encryption
+@pytest.mark.ECB
+def test_python_aes_class_ECB_encryption_long(aes_algos, mode_retriever, cipher_retriever, long_data):
+    data = long_data
+    testing_algo, baseline_aglo = aes_algos
+    baseline_cipher = Cipher(baseline_aglo, modes.ECB())
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "ECB")()
+    )
+    Padding = PKCS7(baseline_aglo.block_size)
+    padder = Padding.padder()
+    baseline_encryptor = baseline_cipher.encryptor()
+    padded_data = padder.update(data) + padder.finalize()
+    expected_encrytion_result = baseline_encryptor.update(padded_data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    encryption_result = testing_encryptor.update(data) + testing_encryptor.finalize()
+    assert len(encryption_result) == len(expected_encrytion_result)
+    assert encryption_result == expected_encrytion_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+@pytest.mark.decryption
+@pytest.mark.ECB
+def test_python_aes_class_ECB_decryption_long(aes_algos, mode_retriever, cipher_retriever, long_data):
+    data = long_data
+    testing_algo, baseline_aglo = aes_algos
+    baseline_cipher = Cipher(baseline_aglo, modes.ECB())
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "ECB")()
+    )
+    Padding = PKCS7(baseline_aglo.block_size)
+    padder = Padding.padder()
+    baseline_encryptor = baseline_cipher.encryptor()
+    padded_data = padder.update(data) + padder.finalize()
+    expected_encrytion_result = baseline_encryptor.update(padded_data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    unpadder = Padding.unpadder()
+    expected_decryption_result = unpadder.update(baseline_decryptor.update(expected_encrytion_result) + baseline_decryptor.finalize()) + unpadder.finalize()
+    decryption_result = testing_decryptor.update(expected_encrytion_result) + testing_decryptor.finalize()
+    assert decryption_result == expected_decryption_result
+    with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+
 @pytest.mark.parametrize(
     "iv",
     [
-        urandom(BLOCK_SIZE),
+        
+        bytes(range(BLOCK_SIZE)),
         pytest.param(
-            urandom(BLOCK_SIZE + 1),
+            bytes(range(BLOCK_SIZE + 5)),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),        pytest.param(
+            bytes(range(BLOCK_SIZE)).decode(),
             marks=pytest.mark.xfail(raises=InvalidIVErrors),
         ),
     ],
 )
-def test_python_aes_class_with_iv_or_nonce_modes(
-    aes_algos, data, mode_retriever, mode_name, cipher_retriever, iv
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.encryption
+@pytest.mark.CBC
+def test_python_aes_class_with_CBC_encryption(
+    aes_algos, data, mode_retriever, cipher_retriever, iv
 ):
     testing_algo, baseline_aglo = aes_algos
-    baseline_cipher = Cipher(baseline_aglo, getattr(modes, mode_name)(iv))
+    # baseline_cipher = Cipher(baseline_aglo, getattr(modes, "CBC")(iv))
     testing_cipher_class = cipher_retriever(testing_algo)
     testing_cipher = testing_cipher_class(
-        testing_algo, getattr(mode_retriever(testing_algo), mode_name)(iv)
+        testing_algo, getattr(mode_retriever(testing_algo), "CBC")(iv)
     )
+    baseline_cipher = Cipher(baseline_aglo, modes.CBC(iv))
+    Padding = PKCS7(baseline_aglo.block_size)
+    padder = Padding.padder()
     msg_len = len(data)
     chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    padded_data = padder.update(data if isinstance(data, bytes) else data.encode()) + padder.finalize()
     baseline_encryptor = baseline_cipher.encryptor()
-    expected_result = (
-        b"".join(
-            baseline_encryptor.update(data[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
-        )
-        + baseline_encryptor.finalize()
-    )
+    expected_result = baseline_encryptor.update(padded_data) + baseline_encryptor.finalize()
     testing_encryptor = testing_cipher.encryptor()
     result = (
         b"".join(
@@ -349,34 +348,121 @@ def test_python_aes_class_with_iv_or_nonce_modes(
         + testing_encryptor.finalize()
     )
     assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+@pytest.mark.parametrize(
+    "iv",
+    [
+        
+        bytes(range(BLOCK_SIZE)),
+        pytest.param(
+            bytes(range(BLOCK_SIZE + 5)),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),        pytest.param(
+            bytes(range(BLOCK_SIZE)).decode(),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),
+    ],
+)
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.decryption
+@pytest.mark.CBC
+def test_python_aes_class_with_CBC_decryption(
+    aes_algos, data, mode_retriever, cipher_retriever, iv
+):
+    testing_algo, baseline_aglo = aes_algos
+    # baseline_cipher = Cipher(baseline_aglo, getattr(modes, "CBC")(iv))
+    print(f"{testing_algo=} {data=} {iv=}")
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CBC")(iv)
+    )
+    if isinstance(data, str):
+        testing_cipher_class(
+            testing_algo, getattr(mode_retriever(testing_algo), "CBC")(iv)
+        ).decryptor().update(data)
+    baseline_cipher = Cipher(baseline_aglo, modes.CBC(iv))
+    Padding = PKCS7(baseline_aglo.block_size)
+    padder = Padding.padder()
+    msg_len = len(data)
+    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    padded_data = padder.update(data if isinstance(data, bytes) else data.encode()) + padder.finalize()
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(padded_data) + baseline_encryptor.finalize()
     baseline_decryptor = baseline_cipher.decryptor()
     testing_decryptor = testing_cipher.decryptor()
-    expected_result = (
-        b"".join(
-            baseline_decryptor.update(expected_result[offset : offset + chunk_size])
-            for offset in range(0, len(expected_result), chunk_size)
-        )
-        + baseline_decryptor.finalize()
-    )
+    unpadder = Padding.unpadder()
+    expected_decryption_result = unpadder.update(baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()) + unpadder.finalize()
     result = (
         b"".join(
-            testing_decryptor.update(result[offset : offset + chunk_size])
-            for offset in range(0, len(result), chunk_size)
+            testing_decryptor.update(expected_encryption_result[offset : offset + chunk_size])
+            for offset in range(0, len(expected_encryption_result), chunk_size)
         )
         + testing_decryptor.finalize()
     )
-    assert result == expected_result
-    with pytest.raises(FinalizedErrors):
-        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+    assert result == expected_decryption_result
     with pytest.raises(FinalizedErrors):
         testing_decryptor.update(b"decrypt" * testing_algo.block_size)
 
 
-def create_nonce(inital_bytes: bytes) -> bytes:
-    return inital_bytes
+@pytest.mark.encryption
+@pytest.mark.CBC
+def test_python_aes_class_with_CBC_encryption_long(
+    aes_algos, mode_retriever, cipher_retriever, long_data, static_iv
+):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    # baseline_cipher = Cipher(baseline_aglo, getattr(modes, "CBC")(iv))
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CBC")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.CBC(iv))
+    Padding = PKCS7(baseline_aglo.block_size)
+    padder = Padding.padder()
+    padded_data = padder.update(data if isinstance(data, bytes) else data.encode()) + padder.finalize()
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_result = baseline_encryptor.update(padded_data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    result = testing_encryptor.update(data) + testing_encryptor.finalize()
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
 
 
-@pytest.mark.parametrize("data", data_params)
+@pytest.mark.decryption
+@pytest.mark.CBC
+def test_python_aes_class_with_CBC_decryption_long(
+    aes_algos, mode_retriever, cipher_retriever, long_data, static_iv
+):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    # baseline_cipher = Cipher(baseline_aglo, getattr(modes, "CBC")(iv))
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CBC")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.CBC(iv))
+    Padding = PKCS7(baseline_aglo.block_size)
+    padder = Padding.padder()
+    padded_data = padder.update(data if isinstance(data, bytes) else data.encode()) + padder.finalize()
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(padded_data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    unpadder = Padding.unpadder()
+    expected_decryption_result = unpadder.update(baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()) + unpadder.finalize()
+    result = testing_decryptor.update(expected_encryption_result) + testing_decryptor.finalize()
+    assert result == expected_decryption_result
+    with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+
+
 @pytest.mark.parametrize(
     "iv",
     [
@@ -387,57 +473,264 @@ def create_nonce(inital_bytes: bytes) -> bytes:
         ),
     ],
 )
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.encryption
+@pytest.mark.CFB
+def test_python_aes_class_with_CFB_encryption(
+    aes_algos, data, mode_retriever, cipher_retriever, iv
+):
+    testing_algo, baseline_aglo = aes_algos
+    # baseline_cipher = Cipher(baseline_aglo, modes.CFB(iv))
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CFB")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.CFB(iv))
+    msg_len = len(data)
+    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    result = (
+        b"".join(
+            testing_encryptor.update(data[offset : offset + chunk_size])
+            for offset in range(0, msg_len, chunk_size)
+        )
+        + testing_encryptor.finalize()
+    )
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+
+@pytest.mark.parametrize(
+    "iv",
+    [
+        urandom(BLOCK_SIZE),
+        pytest.param(
+            urandom(BLOCK_SIZE + 1),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),
+    ],
+)
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.decryption
+@pytest.mark.CFB
+def test_python_aes_class_with_CFB_decryption(
+    aes_algos, data, mode_retriever, cipher_retriever, iv
+):
+    testing_algo, baseline_aglo = aes_algos
+    # baseline_cipher = Cipher(baseline_aglo, getattr(modes, mode_name)(iv))
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CFB")(iv)
+    )
+    if isinstance(data, str):
+        testing_cipher_class(
+            testing_algo, getattr(mode_retriever(testing_algo), "CFB")(iv)
+        ).decryptor().update(data)
+    baseline_cipher = Cipher(baseline_aglo, modes.CFB(iv))
+    msg_len = len(data)
+    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    expected_decryption_result = baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()
+    result = (
+        b"".join(
+            testing_decryptor.update(expected_encryption_result[offset : offset + chunk_size])
+            for offset in range(0, len(expected_encryption_result), chunk_size)
+        )
+        + testing_decryptor.finalize()
+    )
+    assert result == expected_decryption_result
+    with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+
+@pytest.mark.encryption
+@pytest.mark.CFB
+def test_python_aes_class_with_CFB_encryption_long(
+    aes_algos, mode_retriever, cipher_retriever, long_data, static_iv
+):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    # baseline_cipher = Cipher(baseline_aglo, modes.CFB(iv))
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CFB")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.CFB(iv))
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    result = testing_encryptor.update(data) + testing_encryptor.finalize()
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+@pytest.mark.decryption
+@pytest.mark.CFB
+def test_python_aes_class_with_CFB_decryption_long(
+    aes_algos, mode_retriever, cipher_retriever, long_data, static_iv
+):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    # baseline_cipher = Cipher(baseline_aglo, getattr(modes, mode_name)(iv))
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CFB")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.CFB(iv))
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    expected_decryption_result = baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()
+    result = testing_decryptor.update(expected_encryption_result) + testing_decryptor.finalize()
+    assert result == expected_decryption_result
+    with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+
+# @pytest.mark.parametrize("mode_name", ["CFB", "OFB"])
+@pytest.mark.parametrize(
+    "iv",
+    [
+        urandom(BLOCK_SIZE),
+        pytest.param(
+            urandom(BLOCK_SIZE + 1),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),
+    ],
+)
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.encryption
+@pytest.mark.OFB
+def test_python_aes_class_with_OFB_encryption(
+    aes_algos, data, mode_retriever, cipher_retriever, iv
+):
+    testing_algo, baseline_aglo = aes_algos
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "OFB")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.OFB(iv))
+    msg_len = len(data)
+    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    result = (
+        b"".join(
+            testing_encryptor.update(data[offset : offset + chunk_size])
+            for offset in range(0, msg_len, chunk_size)
+        )
+        + testing_encryptor.finalize()
+    )
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+# @pytest.mark.parametrize("mode_name", ["CFB", "OFB"])
+@pytest.mark.parametrize(
+    "iv",
+    [
+        urandom(BLOCK_SIZE),
+        pytest.param(
+            urandom(BLOCK_SIZE + 1),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),
+    ],
+)
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.decryption
+@pytest.mark.OFB
+def test_python_aes_class_with_OFB_decryption(
+    aes_algos, data, mode_retriever, cipher_retriever, iv
+):
+    testing_algo, baseline_aglo = aes_algos
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "OFB")(iv)
+    )
+    if isinstance(data, str):
+        testing_cipher_class(
+            testing_algo, getattr(mode_retriever(testing_algo), "OFB")(iv)
+        ).decryptor().update(data)
+    baseline_cipher = Cipher(baseline_aglo, modes.OFB(iv))
+    msg_len = len(data)
+    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    expected_result = baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()
+    result = (
+        b"".join(
+            testing_decryptor.update(expected_encryption_result[offset : offset + chunk_size])
+            for offset in range(0, len(expected_encryption_result), chunk_size)
+        )
+        + testing_decryptor.finalize()
+    )
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+
+@pytest.mark.encryption
+@pytest.mark.OFB
+def test_python_aes_class_with_OFB_encryption_long(
+    aes_algos, mode_retriever, cipher_retriever, long_data, static_iv
+):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "OFB")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.OFB(iv))
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    result = testing_encryptor.update(data) + testing_encryptor.finalize()
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+@pytest.mark.decryption
+@pytest.mark.OFB
+def test_python_aes_class_with_OFB_decryption_long(
+    aes_algos, mode_retriever, cipher_retriever, long_data, static_iv
+):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "OFB")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.OFB(iv))
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    expected_result = baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()
+    result = testing_decryptor.update(expected_encryption_result) + testing_decryptor.finalize()
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+
 @pytest.mark.skip(reason="No CTR algorithm yet")
-def test_python_aes_class_CTR(aes_algos, data, mode_retriever, cipher_retriever, iv):
-    testing_algo, baseline_aglo = aes_algos
-    baseline_cipher = Cipher(baseline_aglo, modes.CTR(create_nonce(iv)))
-    testing_cipher_class = cipher_retriever(testing_algo)
-    testing_cipher = testing_cipher_class(
-        testing_algo, getattr(mode_retriever(testing_algo), "CTR")(create_nonce(iv))
-    )
-    msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    baseline_encryptor = baseline_cipher.encryptor()
-    expected_result = (
-        b"".join(
-            baseline_encryptor.update(data[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
-        )
-        + baseline_encryptor.finalize()
-    )
-    testing_encryptor = testing_cipher.encryptor()
-    result = (
-        b"".join(
-            testing_encryptor.update(data[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
-        )
-        + testing_encryptor.finalize()
-    )
-    assert result == expected_result
-    baseline_decryptor = baseline_cipher.decryptor()
-    testing_decryptor = testing_cipher.decryptor()
-    expected_result = (
-        b"".join(
-            baseline_decryptor.update(expected_result[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
-        )
-        + baseline_decryptor.finalize()
-    )
-    result = (
-        b"".join(
-            testing_decryptor.update(result[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
-        )
-        + testing_decryptor.finalize()
-    )
-    assert result == expected_result
-    with pytest.raises(FinalizedErrors):
-        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
-    with pytest.raises(FinalizedErrors):
-        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
-
-
-@pytest.mark.parametrize("data", data_params)
 @pytest.mark.parametrize(
     "iv",
     [
@@ -448,27 +741,147 @@ def test_python_aes_class_CTR(aes_algos, data, mode_retriever, cipher_retriever,
         ),
     ],
 )
-@pytest.mark.skip(reason="No GCM algorithm yet")
-def test_python_aes_class_GCM(aes_algos, data, mode_retriever, cipher_retriever, iv):
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.encryption
+@pytest.mark.CTR
+def test_python_aes_class_CTR_encryption(aes_algos, data, mode_retriever, cipher_retriever, iv):
     testing_algo, baseline_aglo = aes_algos
-    tag = urandom(
-        12
-    )  # https://cryptography.io/en/latest/hazmat/primitives/symmetric-encryption/#cryptography.hazmat.primitives.ciphers.modes.GCM
-    baseline_cipher = Cipher(baseline_aglo, modes.GCM(iv, tag))
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CTR")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.CTR(iv))
+    msg_len = len(data)
+    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    result = (
+        b"".join(
+            testing_encryptor.update(data[offset : offset + chunk_size])
+            for offset in range(0, msg_len, chunk_size)
+        )
+        + testing_encryptor.finalize()
+    )
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+@pytest.mark.skip(reason="No CTR algorithm yet")
+@pytest.mark.parametrize(
+    "iv",
+    [
+        urandom(BLOCK_SIZE),
+        pytest.param(
+            urandom(BLOCK_SIZE + 1),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),
+    ],
+)
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.decryption
+@pytest.mark.CTR
+def test_python_aes_class_CTR_decryption(aes_algos, data, mode_retriever, cipher_retriever, iv):
+    testing_algo, baseline_aglo = aes_algos
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CTR")(iv)
+    )
+    if isinstance(data, str):
+        testing_cipher_class(
+            testing_algo, getattr(mode_retriever(testing_algo), "CTR")(iv)
+        ).decryptor().update(data)
+    baseline_cipher = Cipher(baseline_aglo, modes.CTR(iv))
+    msg_len = len(data)
+    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    expected_decryption_result = baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()
+    result = (
+        b"".join(
+            testing_decryptor.update(expected_encryption_result[offset : offset + chunk_size])
+            for offset in range(0, len(expected_encryption_result), chunk_size)
+        )
+        + testing_decryptor.finalize()
+    )
+    assert result == expected_decryption_result
+    with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+# @pytest.mark.parametrize(
+@pytest.mark.skip(reason="No CTR algorithm yet")
+@pytest.mark.encryption
+@pytest.mark.CTR
+def test_python_aes_class_CTR_encryption_long(aes_algos, mode_retriever, cipher_retriever, long_data, static_iv):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CTR")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.CTR(iv))
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    result = testing_encryptor.update(data) + testing_encryptor.finalize()
+    assert result == expected_result
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+@pytest.mark.skip(reason="No CTR algorithm yet")
+@pytest.mark.decryption
+@pytest.mark.CTR
+def test_python_aes_class_CTR_decryption_long(aes_algos, mode_retriever, cipher_retriever, long_data, static_iv):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "CTR")(iv)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.CTR(iv))
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    expected_decryption_result = baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()
+    result = testing_decryptor.update(expected_encryption_result) + testing_decryptor.finalize()
+    assert result == expected_decryption_result
+    with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+
+@pytest.mark.parametrize(
+    "iv",
+    [
+        urandom(BLOCK_SIZE),
+        pytest.param(
+            urandom(BLOCK_SIZE + 1),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),
+    ],
+)
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.skip(reason="No GCM algorithm yet")
+@pytest.mark.encryption
+@pytest.mark.GCM
+def test_python_aes_class_GCM_encryption(aes_algos, data, mode_retriever, cipher_retriever, iv):
+    testing_algo, baseline_aglo = aes_algos
+    tag = urandom(12)
     testing_cipher_class = cipher_retriever(testing_algo)
     testing_cipher = testing_cipher_class(
         testing_algo, getattr(mode_retriever(testing_algo), "GCM")(iv, tag)
     )
+    baseline_cipher = Cipher(baseline_aglo, modes.GCM(iv, tag))
     msg_len = len(data)
     chunk_size = chunk_size = 4 if msg_len <= 64 else 64
     baseline_encryptor = baseline_cipher.encryptor()
-    expected_result = (
-        b"".join(
-            baseline_encryptor.update(data[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
-        )
-        + baseline_encryptor.finalize()
-    )
+    expected_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
     testing_encryptor = testing_cipher.encryptor()
     result = (
         b"".join(
@@ -479,25 +892,100 @@ def test_python_aes_class_GCM(aes_algos, data, mode_retriever, cipher_retriever,
     )
     assert result == expected_result
     assert testing_encryptor.tag == baseline_encryptor.tag
+    with pytest.raises(FinalizedErrors):
+        testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+@pytest.mark.parametrize(
+    "iv",
+    [
+        urandom(BLOCK_SIZE),
+        pytest.param(
+            urandom(BLOCK_SIZE + 1),
+            marks=pytest.mark.xfail(raises=InvalidIVErrors),
+        ),
+    ],
+)
+@pytest.mark.parametrize("data", data_params)
+@pytest.mark.skip(reason="No GCM algorithm yet")
+@pytest.mark.decryption
+@pytest.mark.GCM
+def test_python_aes_class_GCM_decryption(aes_algos, data, mode_retriever, cipher_retriever, iv):
+    testing_algo, baseline_aglo = aes_algos
+    tag = urandom(12)
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "GCM")(iv, tag)
+    )
+    if isinstance(data, str):
+        testing_cipher_class(
+            testing_algo, getattr(mode_retriever(testing_algo), "GCM")(iv, tag)
+        ).decryptor().update(data)
+    baseline_cipher = Cipher(baseline_aglo, modes.GCM(iv, tag))
+    msg_len = len(data)
+    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
     baseline_decryptor = baseline_cipher.decryptor()
     testing_decryptor = testing_cipher.decryptor()
-    expected_result = (
-        b"".join(
-            baseline_decryptor.update(expected_result[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
-        )
-        + baseline_decryptor.finalize()
-    )
+    expected_decryption_result = baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()
     result = (
         b"".join(
-            testing_decryptor.update(result[offset : offset + chunk_size])
-            for offset in range(0, msg_len, chunk_size)
+            testing_decryptor.update(expected_encryption_result[offset : offset + chunk_size])
+            for offset in range(0, len(expected_encryption_result), chunk_size)
         )
         + testing_decryptor.finalize()
     )
-    assert result == expected_result
+    assert result == expected_decryption_result
     assert testing_decryptor.tag == baseline_decryptor.tag
     with pytest.raises(FinalizedErrors):
+        testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+
+
+@pytest.mark.skip(reason="No GCM algorithm yet")
+@pytest.mark.encryption
+@pytest.mark.GCM
+def test_python_aes_class_GCM_encryption_long(aes_algos, mode_retriever, cipher_retriever, long_data, static_iv):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    tag = urandom(12)
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "GCM")(iv, tag)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.GCM(iv, tag))
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    testing_encryptor = testing_cipher.encryptor()
+    result = testing_encryptor.update(data) + testing_encryptor.finalize()
+    assert result == expected_result
+    assert testing_encryptor.tag == baseline_encryptor.tag
+    with pytest.raises(FinalizedErrors):
         testing_encryptor.update(b"encrypt" * testing_algo.block_size)
+
+
+@pytest.mark.skip(reason="No GCM algorithm yet")
+@pytest.mark.decryption
+@pytest.mark.GCM
+def test_python_aes_class_GCM_decryption_long(aes_algos, mode_retriever, cipher_retriever, long_data, static_iv):
+    data = long_data
+    iv = static_iv
+    testing_algo, baseline_aglo = aes_algos
+    tag = urandom(12)
+    testing_cipher_class = cipher_retriever(testing_algo)
+    testing_cipher = testing_cipher_class(
+        testing_algo, getattr(mode_retriever(testing_algo), "GCM")(iv, tag)
+    )
+    baseline_cipher = Cipher(baseline_aglo, modes.GCM(iv, tag))
+    baseline_encryptor = baseline_cipher.encryptor()
+    expected_encryption_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    baseline_decryptor = baseline_cipher.decryptor()
+    testing_decryptor = testing_cipher.decryptor()
+    expected_decryption_result = baseline_decryptor.update(expected_encryption_result) + baseline_decryptor.finalize()
+    result = testing_decryptor.update(expected_encryption_result) + testing_decryptor.finalize()
+    assert result == expected_decryption_result
+    assert testing_decryptor.tag == baseline_decryptor.tag
     with pytest.raises(FinalizedErrors):
         testing_decryptor.update(b"decrypt" * testing_algo.block_size)
+

@@ -21,7 +21,7 @@ class AES(Algorithm):
     _key: bytes
     _expanded_keys: t.List[int]
     _rounds: int
-    _valid_modes: t.FrozenSet[str] = frozenset(["ECB", "CBC", "CFB", "OFB"])
+    _valid_modes: t.FrozenSet[str] = frozenset(["ECB", "CBC", "CFB", "OFB", "CTR"])
 
     def __init__(self, key: t.AnyStr) -> None:
         if isinstance(key, str):

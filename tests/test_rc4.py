@@ -1,4 +1,4 @@
-from pycryptor.pycrypt import rc4
+from pycryptor.pycrypt import rc4 as py_rc4
 
 try:
     from pycryptor.ccrypt import rc4 as c_rc4
@@ -14,20 +14,24 @@ except ImportError:
     r_rc4 = None
 try:
     from cryptography.hazmat.decrepit.ciphers.algorithms import ARC4
-    from cryptography.hazmat.primitives.ciphers import Cipher, modes
+    from cryptography.hazmat.primitives.ciphers import Cipher
+    baseline_implemenation = True
 except ImportError:
     ARC4 = None
     Cipher = None
-    modes = None
+    baseline_implemenation = False
 import pytest
 from itertools import cycle, islice
 from string import printable
 
 
-if any([mod is None for mod in (ARC4, Cipher, modes)]):
+if not baseline_implemenation:
     pytest.fail(
         "Missing cryptography ARC4 implementation. Can not verify algorithm accuracy!"
     )
+
+
+pytestmark = pytest.mark.RC4
 
 
 @pytest.fixture
@@ -52,7 +56,7 @@ data_params = [
 
 
 module_params = [
-    rc4,
+    py_rc4,
     pytest.param(
         c_rc4,
         marks=pytest.mark.skipif(
@@ -76,7 +80,10 @@ module_params = [
 
 @pytest.mark.parametrize("data", data_params)
 @pytest.mark.parametrize("rc4_module", module_params)
-def test_python_rc4_function(key, baseline_arc4_impl, data, rc4_module):
+@pytest.mark.decryption
+@pytest.mark.encryption
+@pytest.mark.RC4
+def test_python_rc4_function(key: bytes, baseline_arc4_impl, data: str | bytes, rc4_module):
     baseline_encryptor, baseline_decryptor = baseline_arc4_impl
     expected_result = (
         baseline_encryptor.update(data if isinstance(data, bytes) else data.encode())
@@ -93,6 +100,9 @@ def test_python_rc4_function(key, baseline_arc4_impl, data, rc4_module):
 
 @pytest.mark.parametrize("data", data_params)
 @pytest.mark.parametrize("rc4_module", module_params)
+@pytest.mark.decryption
+@pytest.mark.encryption
+@pytest.mark.RC4
 def test_python_rc4_stream_iterator(key, baseline_arc4_impl, data, rc4_module):
     baseline_encryptor, baseline_decryptor = baseline_arc4_impl
     msg_len = len(data)
@@ -120,6 +130,9 @@ def test_python_rc4_stream_iterator(key, baseline_arc4_impl, data, rc4_module):
 
 @pytest.mark.parametrize("data", data_params)
 @pytest.mark.parametrize("rc4_module", module_params)
+@pytest.mark.decryption
+@pytest.mark.encryption
+@pytest.mark.RC4
 def test_python_rc4_class(key, baseline_arc4_impl, data, rc4_module):
     baseline_encryptor, baseline_decryptor = baseline_arc4_impl
     msg_len = len(data)
