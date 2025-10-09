@@ -4,6 +4,7 @@ from libc.stdint cimport uint8_t
 from libc.string cimport memcpy
 from pycryptor.ccrypt.base cimport Algorithm, Mode, ContextState
 from pycryptor.ccrypt.utils cimport pkcs7_pad, pkcs7_unpad
+from pycryptor.ccrypt.cryptor_errors cimport InvalidIVSize, InvalidMode
 
 
 cdef class ECB(Mode):
@@ -42,15 +43,15 @@ cdef class ECB(Mode):
 
     cdef void encrypt_chunk(self, Algorithm algorithm, ContextState* state, uint8_t* plaintext, uint8_t* result) noexcept:
         memcpy(result, plaintext, algorithm.block_size)
-        self.pre_encrypt_hook(result, state)
+        # self.pre_encrypt_hook(result, state)
         self.encrypt(algorithm, result)
-        self.post_encrypt_hook(result, state)
+        # self.post_encrypt_hook(result, state)
 
     cdef void decrypt_chunk(self, Algorithm algorithm, ContextState* state, uint8_t* ciphertext, uint8_t* result) noexcept:
         memcpy(result, ciphertext, algorithm.block_size)
-        self.pre_decrypt_hook(result, state)
+        # self.pre_decrypt_hook(result, state)
         self.decrypt(algorithm, result)
-        self.post_decrypt_hook(result, state)
+        # self.post_decrypt_hook(result, state)
 
     cdef bint valid_iv_or_nonce(self, Algorithm algorithm) noexcept:
         return True

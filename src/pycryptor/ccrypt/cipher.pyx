@@ -3,6 +3,7 @@ from libc.stdint cimport uint8_t
 from libc.stdlib cimport lldiv_t, lldiv
 from libc.string cimport memcpy
 from pycryptor.ccrypt.base cimport Algorithm, CipherContext, Mode, ContextState
+from pycryptor.ccrypt.cryptor_errors cimport AlreadyFinalized
 from cpython.bytes cimport PyBytes_FromStringAndSize, PyBytes_AS_STRING, _PyBytes_Resize, PyObject
 from cython.operator cimport postdecrement as postdec, dereference as deref
 
@@ -19,7 +20,7 @@ cdef class EncryptionContext(CipherContext):
         cdef size_t last_chunk_size = iterations_check.rem
         cdef ContextState* state = &self.state
         if self.is_finalized:
-            raise ValueError()
+            raise AlreadyFinalized(AlreadyFinalized.__doc__)
         if total_len == 0:
             return b""
         ptr = <uint8_t*>(&(data[0]))
@@ -72,7 +73,7 @@ cdef class DecryptionContext(CipherContext):
         cdef size_t result_length = iterations * block_size
         cdef PyObject* obj
         if self.is_finalized:
-            raise ValueError()
+            raise AlreadyFinalized(AlreadyFinalized.__doc__)
         if total_len == 0:
             return b""
         ptr = <uint8_t*>(&(data[0]))
