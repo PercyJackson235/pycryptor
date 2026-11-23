@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [build-system]
-requires = ["setuptools>=61", "cython>=3.0.0,<4.0.0", "setuptools-rust"]
+requires = ["setuptools>=61", "cython==3.2.3", "setuptools-rust"]
 build-backend = "setuptools.build_meta"
 
 [tool.pytest.ini_options]
@@ -27,12 +27,19 @@ markers = [
     "CTR: Tests ciphers that support CTR mode of operation",
     "GCM: Tests ciphers that support GCM mode of operation",
     "AES: Tests AES modes",
-    "RC4: Tests RC4 modes"
+    "RC4: Tests RC4 modes",
+    "CheckValidKeys: Tests Algorithm only accept valid key lengths",
+    "Python: Tests Python implementations",
+    "Cython: Tests Cython C extension implementations",
+    "CythonCpp: Tests Cython C++ extension implementations",
+    "PureC: Tests Pure C extension implementations",
+    "PureCpp: Tests Pure C++ extension implementations",
+    "Rust: Tests Rust extension implementations"
 ]
 
 [dependency-groups]
 dev = [
-    "cryptography>=46.0.1",
+    "cryptography>=46.0.1,<49.0.0",
     "cython>=3.1.0",
     "ipython>=9.6.0",
     "pytest>=8.4.2",

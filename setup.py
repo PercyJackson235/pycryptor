@@ -24,52 +24,53 @@ else:
 
 cython_extensions = cythonize(
     [
-        Extension(
-            "pycryptor.ccrypt.aes",
-            ["src/pycryptor/ccrypt/aes.pyx"],
-            extra_compile_args=C_COMPILE_ARGS,
-        ),
-        Extension(
-            "pycryptor.ccrypt.base",
-            ["src/pycryptor/ccrypt/base.pyx"],
-            extra_compile_args=C_COMPILE_ARGS,
-        ),
-        Extension(
-            "pycryptor.ccrypt.modes",
-            ["src/pycryptor/ccrypt/modes.pyx"],
-            extra_compile_args=C_COMPILE_ARGS,
-        ),
-        Extension(
-            "pycryptor.ccrypt.cipher",
-            ["src/pycryptor/ccrypt/cipher.pyx"],
-            extra_compile_args=C_COMPILE_ARGS,
-        ),
-        Extension(
-            "pycryptor.ccrypt.cryptor_errors",
-            ["src/pycryptor/ccrypt/cryptor_errors.pyx"],
-            extra_compile_args=C_COMPILE_ARGS,
-        ),
-        Extension(
-            "pycryptor.ccrypt.utils",
-            ["src/pycryptor/ccrypt/utils.pyx"],
-            extra_compile_args=C_COMPILE_ARGS,
-        ),
-        Extension(
-            "pycryptor.ccrypt.rc4",
-            ["src/pycryptor/ccrypt/rc4.pyx"],
-            extra_compile_args=C_COMPILE_ARGS,
-        ),
-        Extension(
-            "pycryptor.cppcrypt.rc4",
-            [
-                "src/pycryptor/cppcrypt/rc4.pyx",
-                "src/pycryptor/cppcrypt/_impl/rc4_impl.cpp",
-            ],
-            extra_compile_args=C_COMPILE_ARGS,
-            include_dirs=["src/pycryptor/cppcrypt/_impl"],
-            language="c++",
-        ),
-    ]
+        # Extension(
+        #     "pycryptor.ccrypt.aes",
+        #     ["src/pycryptor/ccrypt/aes.pyx"],
+        #     extra_compile_args=C_COMPILE_ARGS,
+        # ),
+        # Extension(
+        #     "pycryptor.ccrypt.base",
+        #     ["src/pycryptor/ccrypt/base.pyx"],
+        #     extra_compile_args=C_COMPILE_ARGS,
+        # ),
+        # Extension(
+        #     "pycryptor.ccrypt.modes",
+        #     ["src/pycryptor/ccrypt/modes.pyx"],
+        #     extra_compile_args=C_COMPILE_ARGS,
+        # ),
+        # Extension(
+        #     "pycryptor.ccrypt.cipher",
+        #     ["src/pycryptor/ccrypt/cipher.pyx"],
+        #     extra_compile_args=C_COMPILE_ARGS,
+        # ),
+        # Extension(
+        #     "pycryptor.ccrypt.cryptor_errors",
+        #     ["src/pycryptor/ccrypt/cryptor_errors.pyx"],
+        #     extra_compile_args=C_COMPILE_ARGS,
+        # ),
+        # Extension(
+        #     "pycryptor.ccrypt.utils",
+        #     ["src/pycryptor/ccrypt/utils.pyx"],
+        #     extra_compile_args=C_COMPILE_ARGS,
+        # ),
+        # Extension(
+        #     "pycryptor.ccrypt.rc4",
+        #     ["src/pycryptor/ccrypt/rc4.pyx"],
+        #     extra_compile_args=C_COMPILE_ARGS,
+        # ),
+        # Extension(
+        #     "pycryptor.cppcrypt.rc4",
+        #     [
+        #         "src/pycryptor/cppcrypt/rc4.pyx",
+        #         "src/pycryptor/cppcrypt/_impl/rc4_impl.cpp",
+        #     ],
+        #     extra_compile_args=C_COMPILE_ARGS,
+        #     include_dirs=["src/pycryptor/cppcrypt/_impl"],
+        #     language="c++",
+        # ),
+    ],compiler_directives={"language_level": 3, "cdivision": True, "boundscheck": False},
+    nthreads=10, annotate=True
 )
 
 
