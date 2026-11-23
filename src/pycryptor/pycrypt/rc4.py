@@ -1,12 +1,12 @@
 from __future__ import annotations as _
+
 import typing as t
 
-
 RC4_Data = t.Generator[bytes, None, None]
-InputData = t.Union[bytes, memoryview]
+InputData = bytes | memoryview
 
 
-def _generate_key(key: InputData) -> t.List[int]:
+def _generate_key(key: InputData) -> list[int]:
     S = list(range(256))
     j = 0
     key_length = len(key)
@@ -79,11 +79,11 @@ def rc4_stream(key: bytes, plaintext: InputData, chunk_size: int = 64) -> RC4_Da
         yield bytes(result)
 
 
-class RC4(object):
+class RC4:
     block_size: int = 0  #  128 bits
     key_size: int = 0  #  128, 192, 256 bits - 16, 24, 32 bytes
     __key: bytes
-    __expanded_keys: t.List[int]
+    __expanded_keys: list[int]
 
     def __init__(self, key: t.AnyStr) -> None:
         if not isinstance(key, InputData):

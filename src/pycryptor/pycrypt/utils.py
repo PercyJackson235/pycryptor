@@ -1,5 +1,6 @@
-from pycryptor.pycrypt.base import AlgorithmProtocol
 import typing as t
+
+from pycryptor.pycrypt.base import AlgorithmProtocol
 
 
 def pkcs7_pad(block: t.MutableSequence, algorithm: AlgorithmProtocol) -> None:

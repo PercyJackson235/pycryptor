@@ -1,6 +1,6 @@
 from pycryptor.rcrypt import _rcrypt
 
-__all__ = ["rc4", "RC4", "rc4_stream"]
+__all__ = ["RC4", "rc4", "rc4_stream"]
 
 
 rc4 = _rcrypt.rc4.rc4

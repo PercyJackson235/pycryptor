@@ -1,15 +1,14 @@
 import abc
 import typing as t
 
-
-BinaryData = t.Union[bytes, t.List[int]]
+type BinaryData = bytes | list[int]
 
 
 class Algorithm(abc.ABC):
-    key_sizes: t.FrozenSet[int]
+    key_sizes: frozenset[int]
     key_size: int
     block_size: int
-    _valid_modes: t.FrozenSet[str]
+    _valid_modes: frozenset[str]
 
     @abc.abstractmethod
     def encrypt(self, plaintext: t.AnyStr) -> bytes:
@@ -27,8 +26,8 @@ class AlgorithmProtocol(t.Protocol):
 
 class ContextState:
     iv: BinaryData
-    previous_plaintext: t.Optional[t.List[int]]
-    previous_ciphertext: t.Optional[t.List[int]]
+    previous_plaintext: list[int] | None
+    previous_ciphertext: list[int] | None
     nonce: BinaryData
 
     def __init__(self, iv: BinaryData = b"", nonce: BinaryData = b"") -> None:
@@ -51,35 +50,29 @@ class Mode(abc.ABC):
     needs_padding: bool = False
 
     @abc.abstractmethod
-    def encrypt(self, algorithm: Algorithm, plaintext: t.List[int]) -> t.List[int]:
+    def encrypt(self, algorithm: Algorithm, plaintext: list[int]) -> list[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def decrypt(self, algorithm: Algorithm, ciphertext: t.List[int]) -> t.List[int]:
+    def decrypt(self, algorithm: Algorithm, ciphertext: list[int]) -> list[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def pre_encrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_encrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
     def post_encrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+        self, ciphertext: list[int], state: ContextState
+    ) -> list[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def pre_decrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_decrypt_hook(self, ciphertext: list[int], state: ContextState) -> list[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def post_decrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def post_decrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         raise NotImplementedError()
 
     @abc.abstractmethod
@@ -104,11 +97,11 @@ class Mode(abc.ABC):
 class CipherContext(abc.ABC):
     algorithm: Algorithm
     mode: Mode
-    leftover: t.List[int]
+    leftover: list[int]
     state: ContextState
     _finalized: bool
 
-    def __init__(self, algorithm: Algorithm, mode: t.Optional[Mode]) -> None:
+    def __init__(self, algorithm: Algorithm, mode: Mode | None) -> None:
         self.algorithm = algorithm
         self.mode = mode
         self.leftover = []

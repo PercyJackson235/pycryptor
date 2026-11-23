@@ -6,14 +6,24 @@ from .utils import key, baseline_arc4_encryptor, baseline_arc4_decryptor, data_p
 import pytest
 
 
-pytestmark = [pytest.mark.RC4, pytest.mark.PureCpp, pytest.mark.skipif(rc4_module is None, reason="Pure c++ Extension Module for rc4 is unavailable!")]
+pytestmark = [
+    pytest.mark.RC4,
+    pytest.mark.PureCpp,
+    pytest.mark.skipif(
+        rc4_module is None, reason="Pure c++ Extension Module for rc4 is unavailable!"
+    ),
+]
 
 
 @pytest.mark.parametrize("data", data_params)
 @pytest.mark.encryption
-def test_pure_cpp_rc4_function_encryption(key: bytes, baseline_arc4_encryptor, data: str | bytes):
+def test_pure_cpp_rc4_function_encryption(
+    key: bytes, baseline_arc4_encryptor, data: str | bytes
+):
     expected_result = (
-        baseline_arc4_encryptor.update(data if isinstance(data, bytes) else data.encode())
+        baseline_arc4_encryptor.update(
+            data if isinstance(data, bytes) else data.encode()
+        )
         + baseline_arc4_encryptor.finalize()
     )
     result = rc4_module.rc4(key, data)
@@ -22,9 +32,13 @@ def test_pure_cpp_rc4_function_encryption(key: bytes, baseline_arc4_encryptor, d
 
 @pytest.mark.parametrize("data", data_params)
 @pytest.mark.decryption
-def test_pure_cpp_rc4_function_decryption(key: bytes, baseline_arc4_encryptor, baseline_arc4_decryptor, data: str | bytes):
+def test_pure_cpp_rc4_function_decryption(
+    key: bytes, baseline_arc4_encryptor, baseline_arc4_decryptor, data: str | bytes
+):
     ciphertext = (
-        baseline_arc4_encryptor.update(data if isinstance(data, bytes) else data.encode())
+        baseline_arc4_encryptor.update(
+            data if isinstance(data, bytes) else data.encode()
+        )
         + baseline_arc4_encryptor.finalize()
     )
     expected_result = (
@@ -56,7 +70,9 @@ def test_pure_cpp_rc4_stream_iterator_encryption(key, baseline_arc4_encryptor, d
 
 @pytest.mark.parametrize("data", data_params)
 @pytest.mark.decryption
-def test_pure_cpp_rc4_stream_iterator_decryption(key, baseline_arc4_encryptor, baseline_arc4_decryptor, data):
+def test_pure_cpp_rc4_stream_iterator_decryption(
+    key, baseline_arc4_encryptor, baseline_arc4_decryptor, data
+):
     msg_len = len(data)
     chunk_size = 4 if msg_len <= 64 else 64
     baseline_data = data if isinstance(data, bytes) else data.encode()

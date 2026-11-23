@@ -1,24 +1,39 @@
 try:
-    from pycryptor.pycrypt import modes as test_modes, cipher
     from pycryptor.pycrypt import aes as aes_module
-    from pycryptor.pycrypt.cryptor_errors import (
-        AlreadyFinalized as PyAlreadyFinalized,
-        InvalidIVSize as PyInvalidIVSize
-    )
+    from pycryptor.pycrypt import cipher
+    from pycryptor.pycrypt import modes as test_modes
+    from pycryptor.pycrypt.cryptor_errors import AlreadyFinalized as PyAlreadyFinalized
+    from pycryptor.pycrypt.cryptor_errors import InvalidIVSize as PyInvalidIVSize
+
     missing_testing_version = False
 except ImportError:
     missing_testing_version = True
     test_modes = cipher = PyAlreadyFinalized = PyInvalidIVSize = None
-from ..utils import BLOCK_SIZE, BIT_BLOCK_SIZE, key_params, data_params, create_baseline_aes_encryptor, create_baseline_aes_decryptor
-from cryptography.hazmat.primitives.ciphers import algorithms
-from cryptography.hazmat.primitives.ciphers import modes
-from cryptography.hazmat.primitives.padding import PKCS7
-from cryptography.exceptions import AlreadyFinalized
-import pytest
 import os
 
+import pytest
+from cryptography.exceptions import AlreadyFinalized
+from cryptography.hazmat.primitives.ciphers import algorithms, modes
 
-pytestmark = [pytest.mark.AES, pytest.mark.Python, pytest.mark.GCM, pytest.mark.skipif(missing_testing_version, reason="Python Module for aes is unavailable!"), pytest.mark.skipif(not hasattr(test_modes, "GCM"), reason="Python GCM Mode is unavailable!")]
+from ..utils import (
+    BLOCK_SIZE,
+    create_baseline_aes_decryptor,
+    create_baseline_aes_encryptor,
+    data_params,
+    key_params,
+)
+
+pytestmark = [
+    pytest.mark.AES,
+    pytest.mark.Python,
+    pytest.mark.GCM,
+    pytest.mark.skipif(
+        missing_testing_version, reason="Python Module for aes is unavailable!"
+    ),
+    pytest.mark.skipif(
+        not hasattr(test_modes, "GCM"), reason="Python GCM Mode is unavailable!"
+    ),
+]
 
 
 FinalizedErrors = PyAlreadyFinalized, AlreadyFinalized
@@ -26,17 +41,17 @@ InvalidIVErrors = PyInvalidIVSize, TypeError
 
 
 nonce_params = [
-        bytes(range(BLOCK_SIZE)),
-        pytest.param(
-            bytes(range(BLOCK_SIZE + 5)),
-            marks=pytest.mark.xfail(raises=InvalidIVErrors),
-        ),
-        pytest.param(
-            bytes(range(BLOCK_SIZE)).decode(),
-            marks=pytest.mark.xfail(raises=InvalidIVErrors),
-        ),
-        os.urandom(BLOCK_SIZE)
-    ]
+    bytes(range(BLOCK_SIZE)),
+    pytest.param(
+        bytes(range(BLOCK_SIZE + 5)),
+        marks=pytest.mark.xfail(raises=InvalidIVErrors),
+    ),
+    pytest.param(
+        bytes(range(BLOCK_SIZE)).decode(),
+        marks=pytest.mark.xfail(raises=InvalidIVErrors),
+    ),
+    os.urandom(BLOCK_SIZE),
+]
 
 
 @pytest.mark.parametrize("nonce", nonce_params)
@@ -45,10 +60,16 @@ nonce_params = [
 def test_python_aes_128_class_GCM_encryption(data: bytes, nonce: bytes):
     key = b"a" * 16
     msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    testing_encryptor = cipher.Cipher(aes_module.AES128(key), test_modes.GCM(nonce)).encryptor()
-    baseline_encryptor = create_baseline_aes_encryptor(key, algorithms.AES128, modes.GCM(nonce))
-    expected_encrytion_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    chunk_size = 4 if msg_len <= 64 else 64
+    testing_encryptor = cipher.Cipher(
+        aes_module.AES128(key), test_modes.GCM(nonce)
+    ).encryptor()
+    baseline_encryptor = create_baseline_aes_encryptor(
+        key, algorithms.AES128, modes.GCM(nonce)
+    )
+    expected_encrytion_result = (
+        baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    )
     encryption_result = (
         b"".join(
             testing_encryptor.update(data[offset : offset + chunk_size])
@@ -68,15 +89,28 @@ def test_python_aes_128_class_GCM_encryption(data: bytes, nonce: bytes):
 def test_python_aes_128_class_GCM_decryption(data: bytes, nonce: bytes):
     key = b"a" * 16
     msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    testing_decryptor = cipher.Cipher(aes_module.AES128(key), test_modes.GCM(nonce)).decryptor()
-    baseline_encryptor = create_baseline_aes_encryptor(key, algorithms.AES128, modes.GCM(nonce))
-    expected_encrytion_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
-    baseline_decryptor = create_baseline_aes_decryptor(key, algorithms.AES128, modes.GCM(nonce))
-    expected_decryption_result = baseline_decryptor.update(expected_encrytion_result) + baseline_decryptor.finalize()
+    chunk_size = 4 if msg_len <= 64 else 64
+    testing_decryptor = cipher.Cipher(
+        aes_module.AES128(key), test_modes.GCM(nonce)
+    ).decryptor()
+    baseline_encryptor = create_baseline_aes_encryptor(
+        key, algorithms.AES128, modes.GCM(nonce)
+    )
+    expected_encrytion_result = (
+        baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    )
+    baseline_decryptor = create_baseline_aes_decryptor(
+        key, algorithms.AES128, modes.GCM(nonce)
+    )
+    expected_decryption_result = (
+        baseline_decryptor.update(expected_encrytion_result)
+        + baseline_decryptor.finalize()
+    )
     decryption_result = (
         b"".join(
-            testing_decryptor.update(expected_encrytion_result[offset : offset + chunk_size])
+            testing_decryptor.update(
+                expected_encrytion_result[offset : offset + chunk_size]
+            )
             for offset in range(0, len(expected_encrytion_result), chunk_size)
         )
         + testing_decryptor.finalize()
@@ -92,10 +126,16 @@ def test_python_aes_128_class_GCM_decryption(data: bytes, nonce: bytes):
 def test_python_aes_192_class_GCM_encryption(data: bytes, nonce: bytes):
     key = b"a" * 24
     msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    testing_encryptor = cipher.Cipher(aes_module.AES192(key), test_modes.GCM(nonce)).encryptor()
-    baseline_encryptor = create_baseline_aes_encryptor(key, algorithms.AES, modes.GCM(nonce))
-    expected_encrytion_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    chunk_size = 4 if msg_len <= 64 else 64
+    testing_encryptor = cipher.Cipher(
+        aes_module.AES192(key), test_modes.GCM(nonce)
+    ).encryptor()
+    baseline_encryptor = create_baseline_aes_encryptor(
+        key, algorithms.AES, modes.GCM(nonce)
+    )
+    expected_encrytion_result = (
+        baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    )
     encryption_result = (
         b"".join(
             testing_encryptor.update(data[offset : offset + chunk_size])
@@ -115,15 +155,28 @@ def test_python_aes_192_class_GCM_encryption(data: bytes, nonce: bytes):
 def test_python_aes_192_class_GCM_decryption(data: bytes, nonce: bytes):
     key = b"a" * 24
     msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    testing_decryptor = cipher.Cipher(aes_module.AES192(key), test_modes.GCM(nonce)).decryptor()
-    baseline_encryptor = create_baseline_aes_encryptor(key, algorithms.AES, modes.GCM(nonce))
-    expected_encrytion_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
-    baseline_decryptor = create_baseline_aes_decryptor(key, algorithms.AES, modes.GCM(nonce))
-    expected_decryption_result = baseline_decryptor.update(expected_encrytion_result) + baseline_decryptor.finalize()
+    chunk_size = 4 if msg_len <= 64 else 64
+    testing_decryptor = cipher.Cipher(
+        aes_module.AES192(key), test_modes.GCM(nonce)
+    ).decryptor()
+    baseline_encryptor = create_baseline_aes_encryptor(
+        key, algorithms.AES, modes.GCM(nonce)
+    )
+    expected_encrytion_result = (
+        baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    )
+    baseline_decryptor = create_baseline_aes_decryptor(
+        key, algorithms.AES, modes.GCM(nonce)
+    )
+    expected_decryption_result = (
+        baseline_decryptor.update(expected_encrytion_result)
+        + baseline_decryptor.finalize()
+    )
     decryption_result = (
         b"".join(
-            testing_decryptor.update(expected_encrytion_result[offset : offset + chunk_size])
+            testing_decryptor.update(
+                expected_encrytion_result[offset : offset + chunk_size]
+            )
             for offset in range(0, len(expected_encrytion_result), chunk_size)
         )
         + testing_decryptor.finalize()
@@ -139,10 +192,16 @@ def test_python_aes_192_class_GCM_decryption(data: bytes, nonce: bytes):
 def test_python_aes_256_class_GCM_encryption(data: bytes, nonce: bytes):
     key = b"a" * 32
     msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    testing_encryptor = cipher.Cipher(aes_module.AES256(key), test_modes.GCM(nonce)).encryptor()
-    baseline_encryptor = create_baseline_aes_encryptor(key, algorithms.AES256, modes.GCM(nonce))
-    expected_encrytion_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    chunk_size = 4 if msg_len <= 64 else 64
+    testing_encryptor = cipher.Cipher(
+        aes_module.AES256(key), test_modes.GCM(nonce)
+    ).encryptor()
+    baseline_encryptor = create_baseline_aes_encryptor(
+        key, algorithms.AES256, modes.GCM(nonce)
+    )
+    expected_encrytion_result = (
+        baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    )
     encryption_result = (
         b"".join(
             testing_encryptor.update(data[offset : offset + chunk_size])
@@ -162,15 +221,28 @@ def test_python_aes_256_class_GCM_encryption(data: bytes, nonce: bytes):
 def test_python_aes_256_class_GCM_decryption(data: bytes, nonce: bytes):
     key = b"a" * 32
     msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    testing_decryptor = cipher.Cipher(aes_module.AES256(key), test_modes.GCM(nonce)).decryptor()
-    baseline_encryptor = create_baseline_aes_encryptor(key, algorithms.AES256, modes.GCM(nonce))
-    expected_encrytion_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
-    baseline_decryptor = create_baseline_aes_decryptor(key, algorithms.AES256, modes.GCM(nonce))
-    expected_decryption_result = baseline_decryptor.update(expected_encrytion_result) + baseline_decryptor.finalize()
+    chunk_size = 4 if msg_len <= 64 else 64
+    testing_decryptor = cipher.Cipher(
+        aes_module.AES256(key), test_modes.GCM(nonce)
+    ).decryptor()
+    baseline_encryptor = create_baseline_aes_encryptor(
+        key, algorithms.AES256, modes.GCM(nonce)
+    )
+    expected_encrytion_result = (
+        baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    )
+    baseline_decryptor = create_baseline_aes_decryptor(
+        key, algorithms.AES256, modes.GCM(nonce)
+    )
+    expected_decryption_result = (
+        baseline_decryptor.update(expected_encrytion_result)
+        + baseline_decryptor.finalize()
+    )
     decryption_result = (
         b"".join(
-            testing_decryptor.update(expected_encrytion_result[offset : offset + chunk_size])
+            testing_decryptor.update(
+                expected_encrytion_result[offset : offset + chunk_size]
+            )
             for offset in range(0, len(expected_encrytion_result), chunk_size)
         )
         + testing_decryptor.finalize()
@@ -186,10 +258,16 @@ def test_python_aes_256_class_GCM_decryption(data: bytes, nonce: bytes):
 @pytest.mark.encryption
 def test_python_aes_class_GCM_encryption(key: bytes, data: bytes, nonce: bytes):
     msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    testing_encryptor = cipher.Cipher(aes_module.AES(key), test_modes.GCM(nonce)).encryptor()
-    baseline_encryptor = create_baseline_aes_encryptor(key, algorithms.AES, modes.GCM(nonce))
-    expected_encrytion_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    chunk_size = 4 if msg_len <= 64 else 64
+    testing_encryptor = cipher.Cipher(
+        aes_module.AES(key), test_modes.GCM(nonce)
+    ).encryptor()
+    baseline_encryptor = create_baseline_aes_encryptor(
+        key, algorithms.AES, modes.GCM(nonce)
+    )
+    expected_encrytion_result = (
+        baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    )
     encryption_result = (
         b"".join(
             testing_encryptor.update(data[offset : offset + chunk_size])
@@ -209,15 +287,28 @@ def test_python_aes_class_GCM_encryption(key: bytes, data: bytes, nonce: bytes):
 @pytest.mark.decryption
 def test_python_aes_class_GCM_decryption(key: bytes, data: bytes, nonce: bytes):
     msg_len = len(data)
-    chunk_size = chunk_size = 4 if msg_len <= 64 else 64
-    testing_decryptor = cipher.Cipher(aes_module.AES(key), test_modes.GCM(nonce)).decryptor()
-    baseline_encryptor = create_baseline_aes_encryptor(key, algorithms.AES, modes.GCM(nonce))
-    expected_encrytion_result = baseline_encryptor.update(data) + baseline_encryptor.finalize()
-    baseline_decryptor = create_baseline_aes_decryptor(key, algorithms.AES, modes.GCM(nonce))
-    expected_decryption_result = baseline_decryptor.update(expected_encrytion_result) + baseline_decryptor.finalize()
+    chunk_size = 4 if msg_len <= 64 else 64
+    testing_decryptor = cipher.Cipher(
+        aes_module.AES(key), test_modes.GCM(nonce)
+    ).decryptor()
+    baseline_encryptor = create_baseline_aes_encryptor(
+        key, algorithms.AES, modes.GCM(nonce)
+    )
+    expected_encrytion_result = (
+        baseline_encryptor.update(data) + baseline_encryptor.finalize()
+    )
+    baseline_decryptor = create_baseline_aes_decryptor(
+        key, algorithms.AES, modes.GCM(nonce)
+    )
+    expected_decryption_result = (
+        baseline_decryptor.update(expected_encrytion_result)
+        + baseline_decryptor.finalize()
+    )
     decryption_result = (
         b"".join(
-            testing_decryptor.update(expected_encrytion_result[offset : offset + chunk_size])
+            testing_decryptor.update(
+                expected_encrytion_result[offset : offset + chunk_size]
+            )
             for offset in range(0, len(expected_encrytion_result), chunk_size)
         )
         + testing_decryptor.finalize()
@@ -225,4 +316,3 @@ def test_python_aes_class_GCM_decryption(key: bytes, data: bytes, nonce: bytes):
     assert decryption_result == expected_decryption_result
     with pytest.raises(FinalizedErrors):
         testing_decryptor.update(b"decrypt" * BLOCK_SIZE)
-

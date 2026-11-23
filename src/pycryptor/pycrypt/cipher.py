@@ -1,8 +1,9 @@
-from pycryptor.pycrypt.base import Algorithm, CipherContext
-from pycryptor.pycrypt.modes import Mode
-from pycryptor.pycrypt.cryptor_errors import InvalidMode, AlreadyFinalized
-from functools import cache
 import typing as t
+from functools import cache
+
+from pycryptor.pycrypt.base import Algorithm, CipherContext
+from pycryptor.pycrypt.cryptor_errors import AlreadyFinalized, InvalidMode
+from pycryptor.pycrypt.modes import Mode
 
 # from pycryptor.pycrypt.utils import pkcs7_pad, pkcs7_unpad
 
@@ -14,7 +15,9 @@ class EncryptionContext(CipherContext):
         if self._finalized:
             raise AlreadyFinalized(AlreadyFinalized.__doc__)
         elif not isinstance(msg, ByteString):
-            raise TypeError(f"data needs to (bytes, bytearray, memoryview) not {type(msg).__name__}!")
+            raise TypeError(
+                f"data needs to (bytes, bytearray, memoryview) not {type(msg).__name__}!"
+            )
         algorithm = self.algorithm
         mode = self.mode
         data = bytearray()
@@ -50,7 +53,9 @@ class DecryptionContext(CipherContext):
         if self._finalized:
             raise AlreadyFinalized(AlreadyFinalized.__doc__)
         elif not isinstance(msg, ByteString):
-            raise TypeError(f"data needs to (bytes, bytearray, memoryview) not {type(msg).__name__}!")
+            raise TypeError(
+                f"data needs to (bytes, bytearray, memoryview) not {type(msg).__name__}!"
+            )
         algorithm = self.algorithm
         mode = self.mode
         data = bytearray()
@@ -91,18 +96,20 @@ def _data_chunk(data: bytes, chunk_size: int) -> t.Generator[list[int], None, No
 
 class Cipher:
     algorithm: Algorithm
-    mode: t.Optional[Mode]
-    _iv: t.Union[bytes, t.List[int]] = b""
-    nonce: t.Union[bytes, t.List[int]] = b""
+    mode: Mode | None
+    _iv: bytes | list[int] = b""
+    nonce: bytes | list[int] = b""
 
-    def __init__(self, algorithm: Algorithm, mode: t.Optional[Mode]) -> None:
+    def __init__(self, algorithm: Algorithm, mode: Mode | None) -> None:
         try:
             if mode.name.upper() not in algorithm._valid_modes:
                 raise InvalidMode(
                     f"{type(algorithm).__name__} does work with mode {mode.name}!"
                 )
         except AttributeError:
-            raise InvalidMode(f"Invalid Mode type for {type(algorithm).__name__}!") from None
+            raise InvalidMode(
+                f"Invalid Mode type for {type(algorithm).__name__}!"
+            ) from None
         mode.validate_iv_and_nonce(algorithm)
         self.algorithm = algorithm
         self.mode = mode

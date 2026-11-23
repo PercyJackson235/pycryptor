@@ -1,6 +1,7 @@
 try:
     from cryptography.hazmat.decrepit.ciphers.algorithms import ARC4
     from cryptography.hazmat.primitives.ciphers import Cipher
+
     baseline_implemenation = True
 except ImportError:
     ARC4 = None
@@ -36,4 +37,3 @@ data_params = [
     bytes(islice(cycle(printable.encode()), 100)),
     pytest.param("".join(islice(cycle(printable), 100)), marks=pytest.mark.xfail),
 ]
-

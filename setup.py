@@ -69,8 +69,10 @@ cython_extensions = cythonize(
         #     include_dirs=["src/pycryptor/cppcrypt/_impl"],
         #     language="c++",
         # ),
-    ],compiler_directives={"language_level": 3, "cdivision": True, "boundscheck": False},
-    nthreads=10, annotate=True
+    ],
+    compiler_directives={"language_level": 3, "cdivision": True, "boundscheck": False},
+    nthreads=10,
+    annotate=True,
 )
 
 

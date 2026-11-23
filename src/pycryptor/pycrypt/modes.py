@@ -1,38 +1,33 @@
-from pycryptor.pycrypt.base import Mode, Algorithm, ContextState
-from pycryptor.pycrypt.utils import pkcs7_pad, pkcs7_unpad
-from pycryptor.pycrypt.cryptor_errors import InvalidIVSize, InvalidMode
-from sys import byteorder
 import typing as t
+from sys import byteorder
+
+from pycryptor.pycrypt.base import Algorithm, ContextState, Mode
+from pycryptor.pycrypt.cryptor_errors import InvalidIVSize
+from pycryptor.pycrypt.utils import pkcs7_pad, pkcs7_unpad
 
 
 class ECB(Mode):
     name: str = "ECB"
     needs_padding: bool = True
 
-    def encrypt(self, algorithm: Algorithm, plaintext: t.List[int]) -> t.List[int]:
+    def encrypt(self, algorithm: Algorithm, plaintext: list[int]) -> list[int]:
         return list(algorithm.encrypt(plaintext))
 
-    def decrypt(self, algorithm: Algorithm, ciphertext: t.List[int]) -> t.List[int]:
+    def decrypt(self, algorithm: Algorithm, ciphertext: list[int]) -> list[int]:
         return list(algorithm.decrypt(ciphertext))
 
-    def pre_encrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_encrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         return plaintext
 
     def post_encrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+        self, ciphertext: list[int], state: ContextState
+    ) -> list[int]:
         return ciphertext
 
-    def pre_decrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_decrypt_hook(self, ciphertext: list[int], state: ContextState) -> list[int]:
         return ciphertext
 
-    def post_decrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def post_decrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         return plaintext
 
     def validate_iv_and_nonce(self, algorithm) -> None:
@@ -58,35 +53,29 @@ class CBC(Mode):
             raise TypeError("iv must be bytes-like")
         self.iv = list(iv)
 
-    def encrypt(self, algorithm: Algorithm, plaintext: t.List[int]) -> t.List[int]:
+    def encrypt(self, algorithm: Algorithm, plaintext: list[int]) -> list[int]:
         return list(algorithm.encrypt(plaintext))
 
-    def decrypt(self, algorithm: Algorithm, ciphertext: t.List[int]) -> t.List[int]:
+    def decrypt(self, algorithm: Algorithm, ciphertext: list[int]) -> list[int]:
         return list(algorithm.decrypt(ciphertext))
 
-    def pre_encrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_encrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         iv = state.iv
         for index in range(16):
             plaintext[index] ^= iv[index]
         return plaintext
 
     def post_encrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+        self, ciphertext: list[int], state: ContextState
+    ) -> list[int]:
         state.iv = ciphertext
         return ciphertext
 
-    def pre_decrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_decrypt_hook(self, ciphertext: list[int], state: ContextState) -> list[int]:
         state.previous_ciphertext = ciphertext
         return ciphertext
 
-    def post_decrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def post_decrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         iv = state.iv
         for index in range(16):
             plaintext[index] ^= iv[index]
@@ -95,7 +84,9 @@ class CBC(Mode):
 
     def validate_iv_and_nonce(self, algorithm: Algorithm) -> None:
         if len(self.iv) != algorithm.block_size:
-            raise InvalidIVSize(f"IV length {len(self.iv)} invalid for {type(algorithm).__name__}!")
+            raise InvalidIVSize(
+                f"IV length {len(self.iv)} invalid for {type(algorithm).__name__}!"
+            )
 
     def pad(self, block: t.MutableSequence, algorithm: Algorithm):
         pkcs7_pad(block, algorithm)
@@ -116,21 +107,19 @@ class CFB(Mode):
             raise TypeError("iv must be bytes-like")
         self.iv = list(iv)
 
-    def encrypt(self, algorithm: Algorithm, plaintext: t.List[int]) -> t.List[int]:
+    def encrypt(self, algorithm: Algorithm, plaintext: list[int]) -> list[int]:
         return list(algorithm.encrypt(plaintext))
 
-    def decrypt(self, algorithm: Algorithm, ciphertext: t.List[int]) -> t.List[int]:
+    def decrypt(self, algorithm: Algorithm, ciphertext: list[int]) -> list[int]:
         return list(algorithm.encrypt(ciphertext))
 
-    def pre_encrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_encrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         state.previous_plaintext = plaintext
         return state.iv
 
     def post_encrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+        self, ciphertext: list[int], state: ContextState
+    ) -> list[int]:
         plaintext = state.previous_plaintext
         block_size = len(plaintext)
         for index in range(block_size):
@@ -143,17 +132,15 @@ class CFB(Mode):
 
     def validate_iv_and_nonce(self, algorithm: Algorithm) -> None:
         if len(self.iv) != algorithm.block_size:
-            raise InvalidIVSize(f"IV length {len(self.iv)} invalid for {type(algorithm).__name__}!")
+            raise InvalidIVSize(
+                f"IV length {len(self.iv)} invalid for {type(algorithm).__name__}!"
+            )
 
-    def pre_decrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_decrypt_hook(self, ciphertext: list[int], state: ContextState) -> list[int]:
         state.previous_ciphertext = ciphertext
         return state.iv
 
-    def post_decrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def post_decrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         ciphertext = state.previous_ciphertext
         block_size = len(ciphertext)
         for index in range(block_size):
@@ -173,21 +160,19 @@ class OFB(Mode):
             raise TypeError("iv must be bytes-like")
         self.iv = list(iv)
 
-    def encrypt(self, algorithm: Algorithm, plaintext: t.List[int]) -> t.List[int]:
+    def encrypt(self, algorithm: Algorithm, plaintext: list[int]) -> list[int]:
         return list(algorithm.encrypt(plaintext))
 
-    def decrypt(self, algorithm: Algorithm, ciphertext: t.List[int]) -> t.List[int]:
+    def decrypt(self, algorithm: Algorithm, ciphertext: list[int]) -> list[int]:
         return list(algorithm.encrypt(ciphertext))
 
-    def pre_encrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_encrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         state.previous_plaintext = plaintext
         return state.iv
 
     def post_encrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+        self, ciphertext: list[int], state: ContextState
+    ) -> list[int]:
         plaintext = state.previous_plaintext
         state.iv = ciphertext.copy()
         text_len = len(plaintext)
@@ -198,15 +183,11 @@ class OFB(Mode):
         else:
             return ciphertext
 
-    def pre_decrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_decrypt_hook(self, ciphertext: list[int], state: ContextState) -> list[int]:
         state.previous_ciphertext = ciphertext
         return state.iv
 
-    def post_decrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def post_decrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         ciphertext = state.previous_ciphertext
         state.iv = plaintext.copy()
         text_len = len(ciphertext)
@@ -219,7 +200,9 @@ class OFB(Mode):
 
     def validate_iv_and_nonce(self, algorithm: Algorithm) -> None:
         if len(self.iv) != algorithm.block_size:
-            raise InvalidIVSize(f"IV length {len(self.iv)} invalid for {type(algorithm).__name__}!")
+            raise InvalidIVSize(
+                f"IV length {len(self.iv)} invalid for {type(algorithm).__name__}!"
+            )
 
 
 class CTR(Mode):
@@ -232,38 +215,40 @@ class CTR(Mode):
         self.nonce = list(nonce)
         self.block_size = len(nonce)
 
-    def encrypt(self, algorithm: Algorithm, plaintext: t.List[int]) -> t.List[int]:
+    def encrypt(self, algorithm: Algorithm, plaintext: list[int]) -> list[int]:
         return list(algorithm.encrypt(plaintext))
 
-    def decrypt(self, algorithm: Algorithm, ciphertext: t.List[int]) -> t.List[int]:
+    def decrypt(self, algorithm: Algorithm, ciphertext: list[int]) -> list[int]:
         return list(algorithm.encrypt(ciphertext))
 
-    def pre_encrypt_hook(self, plaintext: t.List[int], state: ContextState) -> t.List[int]:
+    def pre_encrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         state.previous_plaintext = plaintext
-        nonce_value = (int.from_bytes(state.nonce, byteorder) + 1).to_bytes(self.block_size, byteorder)
+        nonce_value = (int.from_bytes(state.nonce, byteorder) + 1).to_bytes(
+            self.block_size, byteorder
+        )
         state.nonce = nonce_value
         return nonce_value
 
     def post_encrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+        self, ciphertext: list[int], state: ContextState
+    ) -> list[int]:
         plaintext = state.previous_plaintext
         return [ciphertext[i] ^ plaintext[i] for i in range(len(plaintext))]
 
-    def pre_decrypt_hook(
-        self, ciphertext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def pre_decrypt_hook(self, ciphertext: list[int], state: ContextState) -> list[int]:
         state.previous_ciphertext = ciphertext
-        nonce_value = (int.from_bytes(state.nonce, byteorder) + 1).to_bytes(self.block_size, byteorder)
+        nonce_value = (int.from_bytes(state.nonce, byteorder) + 1).to_bytes(
+            self.block_size, byteorder
+        )
         state.nonce = nonce_value
         return nonce_value
 
-    def post_decrypt_hook(
-        self, plaintext: t.List[int], state: ContextState
-    ) -> t.List[int]:
+    def post_decrypt_hook(self, plaintext: list[int], state: ContextState) -> list[int]:
         ciphertext = state.previous_ciphertext
         return bytes([ciphertext[i] ^ plaintext[i] for i in range(len(ciphertext))])
 
     def validate_iv_and_nonce(self, algorithm: Algorithm):
-           if len(self.nonce) != algorithm.block_size:
-            raise InvalidIVSize(f"IV length {len(self.nonce)} invalid for {type(algorithm).__name__}!")
+        if len(self.nonce) != algorithm.block_size:
+            raise InvalidIVSize(
+                f"IV length {len(self.nonce)} invalid for {type(algorithm).__name__}!"
+            )
