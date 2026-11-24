@@ -9,7 +9,7 @@ from os import environ
 if sys.platform.lower().startswith("win32"):
     COMPILE_ARGS = ["/Oi", "/O2", "/favor:AMD64", "/arch:AVX2"]
     C_COMPILE_ARGS = ["/std:clatest", *COMPILE_ARGS]
-    CPP_COMPILE_ARGS = ["/std:c++20", *COMPILE_ARGS]
+    CPP_COMPILE_ARGS = ["/std:c++23", *COMPILE_ARGS]
 else:
     _new_gcc_path = which("gcc-15")
     if _new_gcc_path:
@@ -54,21 +54,19 @@ cython_extensions = cythonize(
         #     ["src/pycryptor/ccrypt/utils.pyx"],
         #     extra_compile_args=C_COMPILE_ARGS,
         # ),
-        # Extension(
-        #     "pycryptor.ccrypt.rc4",
-        #     ["src/pycryptor/ccrypt/rc4.pyx"],
-        #     extra_compile_args=C_COMPILE_ARGS,
-        # ),
-        # Extension(
-        #     "pycryptor.cppcrypt.rc4",
-        #     [
-        #         "src/pycryptor/cppcrypt/rc4.pyx",
-        #         "src/pycryptor/cppcrypt/_impl/rc4_impl.cpp",
-        #     ],
-        #     extra_compile_args=C_COMPILE_ARGS,
-        #     include_dirs=["src/pycryptor/cppcrypt/_impl"],
-        #     language="c++",
-        # ),
+        Extension(
+            "pycryptor.ccrypt.rc4",
+            ["src/pycryptor/ccrypt/rc4.pyx"],
+            extra_compile_args=C_COMPILE_ARGS,
+        ),
+        Extension(
+            "pycryptor.cppcrypt.rc4",
+            [
+                "src/pycryptor/cppcrypt/rc4.pyx",
+            ],
+            extra_compile_args=CPP_COMPILE_ARGS,
+            language="c++",
+        ),
     ],
     compiler_directives={"language_level": 3, "cdivision": True, "boundscheck": False},
     nthreads=10,
