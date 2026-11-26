@@ -67,6 +67,7 @@ cython_extensions = cythonize(
             extra_compile_args=CPP_COMPILE_ARGS,
             language="c++",
         ),
+        Extension("pycryptor.pure_c_crypt.rc4", ["src/pycryptor/pure_c_crypt/rc4.c"], extra_compile_args=C_COMPILE_ARGS),
     ],
     compiler_directives={"language_level": 3, "cdivision": True, "boundscheck": False},
     nthreads=10,
