@@ -237,7 +237,7 @@ static int RC4Stream_clear(RC4StreamObject *self){
 
 static void RC4Stream_dealloc(RC4StreamObject *self){
     PyObject_GC_UnTrack(self);
-    RC4_clear(self);
+    RC4Stream_clear(self);
     PyBuffer_Release(&self->plaintext_view);
     Py_TYPE(self)->tp_free((PyObject *)self);
 }
@@ -304,7 +304,7 @@ static PyObject* rc4_stream(PyObject* module, PyObject* args){
         return NULL;
     }
     RC4State* state = PyModule_GetState(module);
-    return RC4Stream_new(state->RC4_Stream_Type, state->stream_key, pkey, &plaintext, key, len, chunk_size);
+    return RC4Stream_new(state->RC4_Stream_Type, state->stream_key, Py_NewRef(pkey), &plaintext, key, len, chunk_size);
 }
 
 
